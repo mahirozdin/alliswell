@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- One row of the widget list (OPH-133): an optional bucket section header, then
-     a task line (checkbox glyph, project-color dot, title, time). Bound in
+     a task line (completion ring in the project color, title, time; OPH-497). Bound in
      TasksRemoteViewsFactory. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/aw_row"
@@ -27,12 +27,45 @@
         android:orientation="horizontal"
         android:gravity="center_vertical">
 
-        <TextView
+        <!-- OPH-497: the completion circle. A 28dp frame (iOS pins the same
+             28 pt, W4) of three 20dp layers: the done fill (success green),
+             the ring the service tints with setColorFilter (project color, or
+             secondary / success without one), and a neutral inner ring shown
+             only when the project color fails 3:1 against the background. -->
+        <FrameLayout
             android:id="@+id/aw_check"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textColor="@color/aw_widget_secondary"
-            android:textSize="15sp" />
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:layout_gravity="center_vertical">
+
+            <ImageView
+                android:id="@+id/aw_check_fill"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_gravity="center"
+                android:padding="3dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/widget_check_fill"
+                android:visibility="gone" />
+
+            <ImageView
+                android:id="@+id/aw_check_ring"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_gravity="center"
+                android:importantForAccessibility="no"
+                android:src="@drawable/widget_check_ring" />
+
+            <ImageView
+                android:id="@+id/aw_check_inner"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_gravity="center"
+                android:padding="2dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/widget_check_inner"
+                android:visibility="gone" />
+        </FrameLayout>
 
         <!-- v5: a calendar event's glyph, where a task's circle would be. -->
         <ImageView
@@ -44,23 +77,15 @@
             android:visibility="gone" />
 
         <TextView
-            android:id="@+id/aw_dot"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="4dp"
-            android:textSize="10sp"
-            android:visibility="gone" />
-
-        <TextView
             android:id="@+id/aw_title"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:layout_marginStart="6dp"
+            android:layout_marginStart="8dp"
             android:ellipsize="end"
             android:maxLines="1"
             android:textColor="@color/aw_widget_text"
-            android:textSize="14sp" />
+            android:textSize="16sp" />
 
         <TextView
             android:id="@+id/aw_time"
@@ -68,6 +93,6 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="4dp"
             android:textColor="@color/aw_widget_secondary"
-            android:textSize="12sp" />
+            android:textSize="13sp" />
     </LinearLayout>
 </LinearLayout>

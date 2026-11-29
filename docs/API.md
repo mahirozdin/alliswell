@@ -6502,7 +6502,14 @@ curl -X GET 'https://api.alliswell.space/api/v1/widget/snapshot' \
       ],
       "views": {}
     }
-  ]
+  ],
+  "marks": {
+    "from": "string",
+    "to": "string",
+    "days": [
+      "string"
+    ]
+  }
 }
 ```
 

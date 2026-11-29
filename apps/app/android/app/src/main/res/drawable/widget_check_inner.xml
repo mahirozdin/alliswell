@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OPH-497: a neutral 1dp ring just inside the project-colored one, shown
+     only when that color fails 3:1 against the widget background (W2,
+     widgetRingNeedsInner in WidgetLists.kt), so the circle still reads as a
+     boundary. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <solid android:color="@android:color/transparent" />
+    <stroke
+        android:width="1dp"
+        android:color="@color/aw_widget_secondary" />
+</shape>

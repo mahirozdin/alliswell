@@ -3,6 +3,8 @@ package com.alliswell.alliswell
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.Color
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
@@ -56,6 +58,23 @@ class TasksRemoteViewsFactory(
   /// OPH-337: the snapshot's density, read together with the rows.
   private var compact = false
 
+  /// The app's spoken "complete {title}" phrase (`strings.completeTask`).
+  private var completePattern: String? = null
+
+  /// The widget background in the light and the dark theme, read once.
+  private var backgrounds: Pair<Int, Int>? = null
+
+  private fun themeBackgrounds(): Pair<Int, Int> = backgrounds ?: run {
+    fun bg(night: Int): Int {
+      val config = Configuration(context.resources.configuration)
+      config.uiMode = (config.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or night
+      return context.createConfigurationContext(config).getColor(R.color.aw_widget_bg)
+    }
+    Pair(bg(Configuration.UI_MODE_NIGHT_NO), bg(Configuration.UI_MODE_NIGHT_YES)).also {
+      backgrounds = it
+    }
+  }
+
   override fun onCreate() {}
   override fun onDataSetChanged() { rows = load() }
   override fun onDestroy() { rows = emptyList() }
@@ -81,8 +100,8 @@ class TasksRemoteViewsFactory(
     // otherwise. The circle keeps its size: density never shrinks what you tap.
     val pad = dp(if (compact) 0 else 2)
     views.setViewPadding(R.id.aw_row, 0, pad, 0, pad)
-    views.setTextViewTextSize(R.id.aw_title, TypedValue.COMPLEX_UNIT_SP, if (compact) 13f else 14f)
-    views.setTextViewTextSize(R.id.aw_time, TypedValue.COMPLEX_UNIT_SP, if (compact) 11f else 12f)
+    views.setTextViewTextSize(R.id.aw_title, TypedValue.COMPLEX_UNIT_SP, if (compact) 14f else 16f)
+    views.setTextViewTextSize(R.id.aw_time, TypedValue.COMPLEX_UNIT_SP, if (compact) 12f else 13f)
 
     // v5: an event is not something to tick off — a calendar glyph stands
     // where the circle would, and the circle is GONE (so nothing on the row
@@ -93,24 +112,52 @@ class TasksRemoteViewsFactory(
     } else {
       views.setViewVisibility(R.id.aw_event_icon, View.GONE)
       views.setViewVisibility(R.id.aw_check, View.VISIBLE)
-      views.setTextViewText(R.id.aw_check, if (row.done) "●" else "○") // ● / ○
+      // OPH-497: the ring carries the project's color (the trailing dot is
+      // gone); without one it is the secondary ink, or green once done. A done
+      // task keeps its ring and fills green inside. All three layers are set
+      // in both directions: rows are recycled. setColorFilter is remotable on
+      // ImageView since API 1 — the tint-list setters are API 31+.
+      val color = parseWidgetColor(row.color)
+      if (color != null) {
+        views.setImageViewResource(R.id.aw_check_ring, R.drawable.widget_check_ring)
+        views.setInt(R.id.aw_check_ring, "setColorFilter", color)
+      } else {
+        // Review fix: no project color → a drawable whose stroke is an
+        // @color resource, so the LAUNCHER resolves it for its current night
+        // mode. A tint int resolved here went stale after a light/dark switch
+        // (light secondary on the dark background is 2.1:1, under W2's 3:1).
+        // A transparent SRC_ATOP filter is the identity: it clears the tint a
+        // recycled row may still carry.
+        views.setImageViewResource(
+          R.id.aw_check_ring,
+          if (row.done) R.drawable.widget_check_ring_success else R.drawable.widget_check_ring_secondary,
+        )
+        views.setInt(R.id.aw_check_ring, "setColorFilter", Color.TRANSPARENT)
+      }
+      views.setViewVisibility(R.id.aw_check_fill, if (row.done) View.VISIBLE else View.GONE)
+      // W2: a project color under 3:1 against the background gets a neutral
+      // inner ring, so the circle still reads as a boundary. The user's color
+      // is a fixed int while the launcher may switch themes without asking
+      // this factory to rebind, so it is checked against BOTH themes'
+      // backgrounds: failing either shows the inner ring.
+      val needsInner = color != null &&
+        widgetRingNeedsInnerInEitherTheme(color, themeBackgrounds())
+      views.setViewVisibility(R.id.aw_check_inner, if (needsInner) View.VISIBLE else View.GONE)
     }
     views.setTextViewText(R.id.aw_title, row.title)
+    // Review fix: the complete target is a frame of decorative images, so it
+    // names itself — the app's "complete <title>" phrase iOS speaks too
+    // (awCompleteLabel, OPH-451). Event and "+N" rows draw no circle; cleared.
+    views.setContentDescription(
+      R.id.aw_check,
+      if (row.isEvent || row.id.isEmpty()) null else widgetCompleteLabel(row.title, completePattern),
+    )
 
     if (!row.time.isNullOrEmpty()) {
       views.setTextViewText(R.id.aw_time, row.time)
       views.setViewVisibility(R.id.aw_time, View.VISIBLE)
     } else {
       views.setViewVisibility(R.id.aw_time, View.GONE)
-    }
-
-    val color = parseWidgetColor(row.color)
-    if (color != null) {
-      views.setTextViewText(R.id.aw_dot, "●")
-      views.setTextColor(R.id.aw_dot, color)
-      views.setViewVisibility(R.id.aw_dot, View.VISIBLE)
-    } else {
-      views.setViewVisibility(R.id.aw_dot, View.GONE)
     }
 
     // OPH-188/189: two DIFFERENT fill-in intents on one row. The row opens its
@@ -125,6 +172,14 @@ class TasksRemoteViewsFactory(
         R.id.aw_row,
         Intent().putExtra(EXTRA_ACTION, "openDay").putExtra(EXTRA_DAY, row.day.orEmpty()),
       )
+      return views
+    }
+    // OPH-497: the "+N" row (no id) is a count, not a task: no circle — before
+    // this it drew one that completed nothing. Its row tap stays the old
+    // no-op (an empty id), which also resets a recycled row's fill-in.
+    if (row.id.isEmpty()) {
+      views.setViewVisibility(R.id.aw_check, View.GONE)
+      views.setOnClickFillInIntent(R.id.aw_row, Intent().putExtra(EXTRA_ACTION, "open").putExtra(EXTRA_TASK_ID, ""))
       return views
     }
     views.setOnClickFillInIntent(
@@ -146,6 +201,7 @@ class TasksRemoteViewsFactory(
     return try {
       val snapshot = JSONObject(raw)
       compact = snapshot.optString("density") == "compact"
+      completePattern = snapshot.optJSONObject("strings")?.optString("completeTask")
       // OPH-336: this widget's list — the whole one, or its project's view.
       val shown = selectWidgetView(snapshot, TasksWidgetConfig.listFor(context, widgetId))
       val buckets = shown.getJSONArray("buckets")

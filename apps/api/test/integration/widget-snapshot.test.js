@@ -455,6 +455,122 @@ describe.runIf(enabled)('integration: widget snapshot (OPH-460)', () => {
     expect(changed.headers.etag).not.toBe(etag);
   });
 
+  // OPH-495: `marks`, the calendar widget's days of this and next month.
+  describe('marks (OPH-495)', () => {
+    // One-workspace, not-mine cases whose rows MySQL accepts as they are
+    // (the project-views case files a task under a project that does not
+    // exist, which the foreign key refuses).
+    const seedable = (c) =>
+      c.tasks.every((t) => !t.projectId || c.projects.some((p) => p.id === t.projectId));
+    const plain = fixture.cases.filter(
+      (c) => c.scope.workspaceIds.length === 1 && !c.scope.mineFor && seedable(c),
+    );
+
+    it('the fixture has one-workspace cases to drive', () => {
+      expect(plain.length).toBeGreaterThanOrEqual(10);
+    });
+
+    for (const testCase of plain) {
+      it(`marks and days equal Dart's: ${testCase.name}`, async () => {
+        // The clock first: a widget token minted today is past its life at
+        // a case's later "now" (the year's end).
+        freezeAt(testCase.now);
+        const me = await account();
+        const outside = await account();
+        await seedCase(testCase, me, { [W2]: outside.workspaceId });
+        const res = await snapshot(me, {
+          tz: testCase.tz,
+          workspaceIds: me.workspaceId,
+          private: testCase.private ? '1' : '0',
+        });
+        expect(res.statusCode).toBe(200);
+        const body = res.json();
+        // The response schema keeps the field (additionalProperties: false
+        // would strip an undeclared one).
+        expect(body.marks).toEqual(testCase.expected.marks);
+        // The widened event query leaves days[] exactly as it was.
+        expect(body.days).toEqual(testCase.expected.days);
+      });
+    }
+
+    it('a mine scope marks task days only', async () => {
+      const me = await account();
+      const other = await account();
+      const testCase = caseNamed('calendar marks in a mine scope');
+      await seedCase(testCase, me);
+      const fixtureMe = testCase.scope.mineFor;
+      for (const t of testCase.tasks) {
+        await app
+          .db('tasks')
+          .where({ id: t.id })
+          .update({ created_by: t.createdBy === fixtureMe ? me.id : other.id });
+      }
+      app.ee.widgetScopeResolvers.push(async (_db, { tasks }) => {
+        const out = new Map();
+        for (const task of tasks) {
+          const row = testCase.tasks.find((t) => t.id === task.id);
+          const assignees = (row?.assignees ?? []).map((u) => (u === fixtureMe ? me.id : other.id));
+          out.set(task.id, { assignees, isRequestWork: false });
+        }
+        return out;
+      });
+      freezeAt(testCase.now);
+      const res = await snapshot(me, {
+        tz: testCase.tz,
+        workspaceIds: me.workspaceId,
+        mine: '1',
+        private: '0',
+      });
+      expect(res.statusCode).toBe(200);
+      expect(res.json().marks).toEqual(testCase.expected.marks);
+      expect(res.json().days).toEqual(testCase.expected.days);
+    });
+
+    it('a past event this month is a mark, never a row', async () => {
+      const me = await account();
+      const testCase = caseNamed('calendar marks: the month window');
+      await seedCase(testCase, me);
+      freezeAt(testCase.now);
+      const res = await snapshot(me, {
+        tz: testCase.tz,
+        workspaceIds: me.workspaceId,
+        private: '0',
+      });
+      const body = res.json();
+      const past = testCase.events.find((e) => e.id.startsWith('PASTTHISMONTH'));
+      expect(past).toBeDefined();
+      expect(body.marks.days).toContain('2026-11-05');
+      const rowIds = body.days.flatMap((d) => d.buckets.flatMap((b) => b.items.map((i) => i.id)));
+      expect(rowIds).not.toContain(past.id);
+    });
+
+    it('the ETag changes when only a mark changes', async () => {
+      const me = await account();
+      const testCase = caseNamed('calendar marks: the month window');
+      await seedCase(testCase, me);
+      freezeAt(testCase.now);
+      const query = { tz: testCase.tz, workspaceIds: me.workspaceId, private: '0' };
+      const first = await snapshot(me, query);
+      expect(first.statusCode).toBe(200);
+
+      // The past event moves from Nov 5 to Nov 6: still finished, so no row
+      // changes — only the mark does.
+      const past = testCase.events.find((e) => e.id.startsWith('PASTTHISMONTH'));
+      const dayLater = (iso) => new Date(new Date(iso).getTime() + 86_400_000);
+      await app
+        .db('calendar_external_events')
+        .where({ id: past.id })
+        .update({ starts_at: dayLater(past.startsAt), ends_at: dayLater(past.endsAt) });
+
+      const moved = await snapshot(me, query, { 'if-none-match': first.headers.etag });
+      expect(moved.statusCode).toBe(200);
+      expect(moved.json().days).toEqual(first.json().days);
+      expect(moved.json().marks.days).toContain('2026-11-06');
+      expect(moved.json().marks.days).not.toContain('2026-11-05');
+      expect(moved.headers.etag).not.toBe(first.headers.etag);
+    });
+  });
+
   it('invalid tz is 400', async () => {
     const me = await account();
     const res = await snapshot(me, { tz: 'Mars/Olympus_Mons', workspaceIds: me.workspaceId });

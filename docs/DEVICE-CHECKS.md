@@ -5,6 +5,16 @@
 > Bir satır gözlenince (ya da artık anlamsızsa) silinir; bir aksaklık bulunursa TASKS'a iş olur.
 > Her oturumda okunmaz.
 
+## Widget turu: Takvim widget'ı ve liste widget'ının yeni görünümü (2026-11-29, OPH-495…497)
+
+Hepsi **NOT RUN**: Swift bu makinede derlenmez (saf mantık RunnerTests'te, görünüm yapısal
+testlerde); Kotlin derlendi, `flutter test` yeşil. Tasarım: DESIGN §8 W5/W6/W10.
+
+- OPH-496 — **iPhone SE (321×148) ve Ekran Büyütme açık bir iPhone, açık ve koyu tema** (NOT RUN): orta boy Takvim widget'ı ekle: 6 satır kırpılmadan sığıyor, bugünün iki haneli rakamı mavi dairenin içinde, Ct/Pz kırmızı, işi olan günler hafif mavi; koyu temada bugün rakamı koyu lacivert; dokununca Ana sayfanın ay takvimi bugünün ayında açılıyor (başka aya kaydırılmışken de).
+- OPH-496 — **iOS 18, renklendirilmiş (Tinted) ana ekran** (NOT RUN): Takvim widget'ında bugün halka içinde rakamla görünüyor, boş disk değil.
+- OPH-497 — **iPhone ve Android, açık ve koyu tema** (NOT RUN): liste widget'ında "+" ve "N açık" yok; gün ve saat aynı büyüklükte; satır dairesi proje renginde, tamamlanınca içi yeşil; sarı ya da çok koyu proje renginde dairenin içinde ince gri halka var. Büyük boyda 12 saat biçiminde saat küçülüyor, gün adı kesilmiyor.
+- OPH-497 — **Android, 180dp genişliğe küçültülmüş widget, yazı ölçeği 1.3, 12 ve 24 saat** (NOT RUN): başlıkta saat kırpılmıyor (küçülüyor), gün adı ve ay tek satır; açık↔koyu tema değişince projesiz dairenin rengi yeni temaya geçiyor; TalkBack daireyi "Tamamla: <başlık>" diye okuyor.
+
 ## Not eşitleme: sahte çakışma, kayıp metin, sürümlerde cihaz ve saat (2026-11-18, OPH-486…494)
 
 Hepsi **NOT RUN**: işler Vitest (gerçek MySQL), `flutter test` (gerçek editör, sahte sunucu) ve web

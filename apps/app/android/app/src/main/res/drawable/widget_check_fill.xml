@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OPH-497: the inside of a done task's ring, in the success token. The ring
+     (widget_check_ring) keeps the project color on top of it. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <solid android:color="@color/aw_widget_success" />
+</shape>

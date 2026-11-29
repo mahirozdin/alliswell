@@ -1,5 +1,7 @@
+import '../../core/deep_link.dart' show awDayParam;
 import '../calendar/data/external_event.dart';
-import '../home/task_grouping.dart' show daysOfEvent;
+import '../home/task_grouping.dart'
+    show daysOfEvent, daysWithEvents, daysWithTasks;
 import '../tasks/data/task.dart';
 import '../tasks/data/task_when.dart';
 
@@ -223,4 +225,49 @@ List<Task> filterTasksForWidgetList(List<Task> tasks, String listId) {
     }
   }
   return null;
+}
+
+/// The calendar widget's marked days (OPH-495, WIDGETS §3.1): a window of
+/// local days and the days in it that hold something.
+class WidgetMarks {
+  const WidgetMarks({required this.from, required this.to, required this.days});
+
+  /// The 1st of the current local month.
+  final DateTime from;
+
+  /// The last day of the NEXT local month, so the 1st of a month is not blank
+  /// until the app runs again.
+  final DateTime to;
+
+  /// The marked local days, sorted, unique, every one within [from]…[to].
+  final List<DateTime> days;
+
+  Map<String, Object> toJson() => {
+    'from': awDayParam(from),
+    'to': awDayParam(to),
+    'days': [for (final d in days) awDayParam(d)],
+  };
+}
+
+/// Home's calendar-dot rule over the current and next month (OPH-495,
+/// WIDGETS §3.1); whole list only; dates, never content.
+///
+/// The set is exactly Home's (`home_screen.dart`): [daysWithTasks] — an open
+/// task marks its due day and its "when" day, overdue ones included, a
+/// completed one nothing — united with [daysWithEvents] — every day an event
+/// touches, its end exclusive. Imported, not re-implemented, so the widget
+/// and Home's grid cannot disagree about a day. Only the window is the
+/// widget's own: from the 1st of [now]'s month to the last day of the next.
+WidgetMarks widgetMarkedDays(
+  List<Task> tasks, {
+  List<ExternalEvent> events = const [],
+  required DateTime now,
+}) {
+  final from = DateTime(now.year, now.month, 1);
+  final to = DateTime(now.year, now.month + 2, 0);
+  final days = [
+    for (final d in {...daysWithTasks(tasks), ...daysWithEvents(events)})
+      if (!d.isBefore(from) && !d.isAfter(to)) d,
+  ]..sort();
+  return WidgetMarks(from: from, to: to, days: days);
 }

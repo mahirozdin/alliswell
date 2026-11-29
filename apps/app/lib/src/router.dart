@@ -7,7 +7,8 @@ import 'package:go_router/go_router.dart';
 
 import 'core/deep_link.dart';
 import 'core/modal_observer.dart';
-import 'core/persisted_prefs.dart' show homeCalendarVisibleProvider;
+import 'core/persisted_prefs.dart'
+    show homeCalendarModeProvider, homeCalendarVisibleProvider;
 import 'features/auth/providers.dart';
 import 'features/auth/ui/forgot_password_screen.dart';
 import 'features/auth/ui/login_screen.dart';
@@ -32,7 +33,8 @@ import 'features/notes/ui/note_editor_screen.dart';
 import 'features/notes/ui/notes_screen.dart';
 import 'features/projects/ui/project_detail_screen.dart';
 import 'features/projects/ui/projects_screen.dart';
-import 'features/tasks/providers.dart' show selectedDayProvider;
+import 'features/tasks/providers.dart'
+    show calendarFocusRequestProvider, selectedDayProvider;
 import 'features/tasks/ui/completed_screen.dart';
 import 'features/tasks/ui/task_detail_screen.dart';
 import 'features/tasks/ui/task_list_screen.dart';
@@ -577,6 +579,30 @@ final routerProvider = Provider<GoRouter>((ref) {
             }
           });
         }
+        return AppSection.home.path;
+      }
+      // OPH-495: the calendar widget's tap, `alliswell://calendar` →
+      // `?calendar=1` → Home's month grid on today's month. Same shape as
+      // `?day=`: a request, not a place. The selection is cleared so the grid
+      // opens on now's month and Home is not dimmed by a filter; the grid is
+      // shown, and as the MONTH grid — a phone under 600 pt would otherwise
+      // open on the week strip. Both are persisted UI prefs, the kind `?day=`
+      // already writes (WIDGETS §4).
+      if (auth.value != null &&
+          !auth.isLoading &&
+          state.matchedLocation == AppSection.home.path &&
+          state.uri.queryParameters[kAwCalendarParam] == '1') {
+        _outsideBuild(() {
+          ref.read(selectedDayProvider.notifier).select(null);
+          // The grid keeps its month in its own state: ask it for now's.
+          ref.read(calendarFocusRequestProvider.notifier).request();
+          if (!ref.read(homeCalendarVisibleProvider)) {
+            ref.read(homeCalendarVisibleProvider.notifier).set(true);
+          }
+          if (ref.read(homeCalendarModeProvider) != 'month') {
+            ref.read(homeCalendarModeProvider.notifier).set('month');
+          }
+        });
         return AppSection.home.path;
       }
       final preferSignup = ref.read(signupIntentProvider);

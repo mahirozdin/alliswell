@@ -449,3 +449,50 @@ export function buildWidgetServerDays(
   }
   return out;
 }
+
+/**
+ * The calendar widget's window (OPH-495, WIDGETS §3.2): the 1st of the
+ * current local month in `tz` to the last day of the NEXT local month, as
+ * day numbers. The app's `DateTime(y, m, 1)` and `DateTime(y, m + 2, 0)`.
+ *
+ * @param {Date|string|number} now
+ * @param {string} tz
+ * @returns {{from: number, to: number}}
+ */
+export function widgetMarksWindow(now, tz) {
+  const today = localDayOf(now, tz);
+  const [y, m] = widgetDayKey(today).split('-').map(Number); // m is 1-based
+  return {
+    from: Math.round(Date.UTC(y, m - 1, 1) / DAY_MS),
+    to: Math.round(Date.UTC(y, m + 1, 0) / DAY_MS),
+  };
+}
+
+/**
+ * `GET /widget/snapshot`'s `marks` (OPH-495, WIDGETS §3.2) — the app's
+ * `buildWidgetServerMarks`, Home's calendar-dot rule over
+ * {@link widgetMarksWindow}: a task not completed marks the local day of its
+ * `dueAt` and of its `startAt` (overdue days in the window included); an
+ * event marks every local day it touches, its end exclusive. Clipped to the
+ * window, unique, ascending. Dates only — never a title or an id — so
+ * `private` does not change it.
+ *
+ * - `tasks`: the selection ({@link selectWidgetTasks}), the whole list.
+ * - `events`: the scope's calendar (empty unless {@link scopeShowsEvents}).
+ *
+ * @returns {{from: string, to: string, days: string[]}}
+ */
+export function buildWidgetServerMarks(tasks, { events = [], now, tz }) {
+  const { from, to } = widgetMarksWindow(now, tz);
+  const marked = new Set();
+  for (const task of tasks) {
+    if (isCompleted(task)) continue;
+    if (toMs(task.dueAt) !== null) marked.add(localDayOf(task.dueAt, tz));
+    if (toMs(task.startAt) !== null) marked.add(localDayOf(task.startAt, tz));
+  }
+  for (const event of events) {
+    for (const day of daysOfEvent(event, tz)) marked.add(day);
+  }
+  const days = [...marked].filter((d) => d >= from && d <= to).sort((a, b) => a - b);
+  return { from: widgetDayKey(from), to: widgetDayKey(to), days: days.map(widgetDayKey) };
+}

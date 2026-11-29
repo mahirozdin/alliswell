@@ -26,6 +26,7 @@ class MonthCalendar extends StatefulWidget {
     this.initialMonth,
     this.mode = AwCalendarMode.month,
     this.onModeChanged,
+    this.focusRequest = 0,
   });
 
   /// Local calendar days (midnight) that get a dot.
@@ -35,6 +36,10 @@ class MonthCalendar extends StatefulWidget {
   final DateTime? initialMonth;
   final AwCalendarMode mode;
   final ValueChanged<AwCalendarMode>? onModeChanged;
+
+  /// OPH-495: a counter; each change asks the calendar to show today's month
+  /// and week again (the calendar widget's tap, `calendarFocusRequestProvider`).
+  final int focusRequest;
 
   @override
   State<MonthCalendar> createState() => _MonthCalendarState();
@@ -94,6 +99,15 @@ class _MonthCalendarState extends State<MonthCalendar> {
         final inMonth = now.year == _month.year && now.month == _month.month;
         _week = _mondayOf(day ?? (inMonth ? now : _month));
       }
+    }
+    // OPH-495: a focus request wins over everything above — it runs last, so
+    // a mode swap in the same update cannot move the grid off now's month.
+    if (widget.focusRequest != oldWidget.focusRequest) {
+      final now = DateTime.now();
+      setState(() {
+        _month = DateTime(now.year, now.month);
+        _week = _mondayOf(now);
+      });
     }
   }
 

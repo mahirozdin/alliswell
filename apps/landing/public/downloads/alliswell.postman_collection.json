@@ -1,7 +1,7 @@
 {
   "info": {
     "_postman_id": "7096efc4-0000-4000-8000-7096efc40000",
-    "name": "AllisWell REST API v1.22.1",
+    "name": "AllisWell REST API v1.23.0",
     "description": "Generated from the AllisWell OpenAPI spec — see https://alliswell.space/docs/api\n\nSet `apiKey` to a personal key (Settings → API access and management) and `workspaceId` to the workspace it belongs to; `GET /api/v1/me` lists yours. The few endpoints a key may not open are marked and use `sessionJwt` instead.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
@@ -4637,7 +4637,7 @@
                 }
               ]
             },
-            "description": "The home-screen widget's per-day views (today and the next days) for the widget token's user, in the client's time zone. Widget token (`aww_…`) only; words-free (bucket keys, instants, time styles); `private=1` (the default) sends no title. `ETag` + `If-None-Match` → 304; `Cache-Control: no-store`.\n\nWidget token only (`aww_…`, from `POST /api/v1/widget-tokens`). A session JWT or an API key is refused with `401 AUTH_WIDGET_TOKEN_INVALID`.",
+            "description": "The home-screen widget's per-day views (today and the next days) and `marks`, the days of this and next month that hold open work or events, for the widget token's user, in the client's time zone. Widget token (`aww_…`) only; words-free (bucket keys, instants, time styles); `private=1` (the default) sends no title. `ETag` + `If-None-Match` → 304; `Cache-Control: no-store`.\n\nWidget token only (`aww_…`, from `POST /api/v1/widget-tokens`). A session JWT or an API key is refused with `401 AUTH_WIDGET_TOKEN_INVALID`.",
             "auth": {
               "type": "bearer",
               "bearer": [

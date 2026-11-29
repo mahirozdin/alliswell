@@ -262,4 +262,234 @@ final class WidgetDayPickTests: XCTestCase {
     XCTAssertEqual(stamped.days?[2].buckets?.first?.items.first?.done, true)
     XCTAssertEqual(stamped.days?[1].buckets?.first?.items.first?.done, false)
   }
+
+  // MARK: - The calendar widget (OPH-496)
+
+  private let marksNov = AWMarks(
+    from: "2026-11-01", to: "2026-12-31",
+    days: ["2026-10-30", "2026-11-03", "2026-11-29", "2026-11-30", "2026-12-01"])
+
+  func testNovember2026GridIsSixMondayFirstWeeks() {
+    let grid = awCalendarGrid(for: at("2026-11-29 10:00"), calendar: calendar, marks: marksNov)
+    XCTAssertEqual(grid.count, 6)
+    XCTAssertTrue(grid.allSatisfy { $0.count == 7 })
+    // 1 November 2026 is a Sunday: the last column of a Monday-first week.
+    XCTAssertEqual(grid[0].map(\.day), [26, 27, 28, 29, 30, 31, 1])
+    XCTAssertEqual(grid[0].map(\.inMonth), [false, false, false, false, false, false, true])
+    XCTAssertEqual(grid[0][0].key, "2026-10-26")
+    XCTAssertEqual(grid[5].map(\.day), [30, 1, 2, 3, 4, 5, 6])
+    XCTAssertEqual(grid[5].map(\.inMonth), [true, false, false, false, false, false, false])
+    XCTAssertEqual(grid[5][6].key, "2026-12-06")
+    // Saturday and Sunday are the last two columns, in every row.
+    for row in grid {
+      XCTAssertEqual(row.map(\.isWeekend), [false, false, false, false, false, true, true])
+    }
+  }
+
+  func testShortAndLongMonthsStillDrawSixRows() {
+    // February 2027 starts on a Monday and fills exactly four weeks: the two
+    // spare rows are March's, so the height does not change.
+    let feb = awCalendarGrid(for: at("2027-02-10 12:00"), calendar: calendar, marks: nil)
+    XCTAssertEqual(feb.count, 6)
+    XCTAssertEqual(feb[0].first?.key, "2027-02-01")
+    XCTAssertEqual(feb[3].last?.key, "2027-02-28")
+    XCTAssertEqual(feb[4].first?.key, "2027-03-01")
+    XCTAssertEqual(feb[5].last?.key, "2027-03-14")
+    XCTAssertFalse(feb[4].contains { $0.inMonth })
+    // March 2026 starts on a Sunday and needs all six.
+    let mar = awCalendarGrid(for: at("2026-03-15 12:00"), calendar: calendar, marks: nil)
+    XCTAssertEqual(mar.count, 6)
+    XCTAssertEqual(mar[0].last?.key, "2026-03-01")
+    XCTAssertEqual(mar[5].first?.key, "2026-03-30")
+    XCTAssertEqual(mar[5][1].key, "2026-03-31")
+    XCTAssertTrue(mar[5][1].inMonth)
+  }
+
+  func testTodayAndMarks() {
+    let cells = awCalendarGrid(for: at("2026-11-29 10:00"), calendar: calendar, marks: marksNov)
+      .flatMap { $0 }
+    let byKey = Dictionary(cells.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
+    XCTAssertEqual(cells.filter(\.isToday).map(\.key), ["2026-11-29"])
+    // Today has the solid circle; it is never also marked.
+    XCTAssertEqual(byKey["2026-11-29"]?.marked, false)
+    XCTAssertEqual(byKey["2026-11-03"]?.marked, true)
+    XCTAssertEqual(byKey["2026-11-30"]?.marked, true)
+    XCTAssertEqual(byKey["2026-11-04"]?.marked, false)
+    // Another month's day is decoration: never marked, even when the app
+    // marked it (12-01 is inside the window, 10-30 outside it).
+    XCTAssertEqual(byKey["2026-12-01"]?.marked, false)
+    XCTAssertEqual(byKey["2026-10-30"]?.marked, false)
+    // No marks (an older app): the grid draws none.
+    XCTAssertFalse(
+      awCalendarGrid(for: at("2026-11-29 10:00"), calendar: calendar, marks: nil)
+        .flatMap { $0 }.contains(where: \.marked))
+    // The local day decides today: 22:30 UTC on the 28th is the 29th here.
+    var utc = Calendar(identifier: .gregorian)
+    utc.timeZone = TimeZone(identifier: "UTC")!
+    let lateUTC = at("2026-11-29 01:30")
+    XCTAssertEqual(
+      awCalendarGrid(for: lateUTC, calendar: calendar, marks: nil).flatMap { $0 }
+        .first(where: \.isToday)?.key, "2026-11-29")
+    XCTAssertEqual(
+      awCalendarGrid(for: lateUTC, calendar: utc, marks: nil).flatMap { $0 }
+        .first(where: \.isToday)?.key, "2026-11-28")
+  }
+
+  func testAKeyOutsideTheWindowIsNeverMarked() {
+    // A snapshot written in September marks nothing in November, even a key
+    // its list holds: it does not know November.
+    let old = AWMarks(from: "2026-09-01", to: "2026-10-31", days: ["2026-11-03"])
+    XCTAssertFalse(awIsMarked("2026-11-03", in: old))
+    XCTAssertFalse(
+      awCalendarGrid(for: at("2026-11-29 10:00"), calendar: calendar, marks: old)
+        .flatMap { $0 }.contains(where: \.marked))
+    XCTAssertTrue(awIsMarked("2026-11-03", in: marksNov))
+    XCTAssertFalse(awIsMarked("2026-11-04", in: marksNov))
+    XCTAssertFalse(awIsMarked("2026-11-03", in: nil))
+  }
+
+  func testISOWeek() {
+    XCTAssertEqual(awISOWeek(of: at("2026-11-29 10:00"), timeZone: istanbul), 48)
+    XCTAssertEqual(awISOWeek(of: at("2026-11-30 00:30"), timeZone: istanbul), 49)
+    XCTAssertEqual(awISOWeek(of: at("2027-01-01 12:00"), timeZone: istanbul), 53)
+  }
+
+  func testWeekdayLabels() {
+    let tr = Locale(identifier: "tr")
+    XCTAssertEqual(
+      awCalendarWeekdayLabels(strings: ["calendarWeekdays": "Pt Sa Ça Pe Cu Ct Pz"], locale: tr),
+      ["Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pz"])
+    // Anything but seven labels: the OS's names, Monday first.
+    var gregorian = Calendar(identifier: .gregorian)
+    gregorian.locale = Locale(identifier: "en_US")
+    let os = gregorian.veryShortStandaloneWeekdaySymbols
+    for strings in [
+      ["calendarWeekdays": "Pt Sa Ça"], ["calendarWeekdays": ""],
+      ["calendarWeekdays": "Pt  Sa Ça Pe Cu Ct Pz"], [:],
+    ] as [[String: String]] {
+      let labels = awCalendarWeekdayLabels(strings: strings, locale: Locale(identifier: "en_US"))
+      XCTAssertEqual(labels.count, 7, "\(strings)")
+      XCTAssertEqual(labels.first, os[1], "Monday first")
+      XCTAssertEqual(labels.last, os[0], "Sunday last")
+    }
+    XCTAssertEqual(awCalendarWeekdayLabels(strings: nil, locale: tr).count, 7)
+  }
+
+  func testWeekLabel() {
+    XCTAssertEqual(awCalendarWeekLabel(48, strings: ["calendarWeek": "Hafta {week}"]), "Hafta 48")
+    XCTAssertEqual(awCalendarWeekLabel(53, strings: ["calendarWeek": "Week {week}"]), "Week 53")
+    XCTAssertNil(awCalendarWeekLabel(48, strings: [:]))
+    XCTAssertNil(awCalendarWeekLabel(48, strings: nil))
+  }
+
+  func testCalendarTitleAndEntries() {
+    let title = awCalendarTitle(
+      for: at("2026-11-29 10:00"), locale: Locale(identifier: "tr"), timeZone: istanbul)
+    XCTAssertEqual(title.month, "Kasım")
+    XCTAssertEqual(title.year, "2026")
+    XCTAssertEqual(
+      awCalendarTitle(for: at("2026-11-29 10:00"), locale: Locale(identifier: "en"), timeZone: istanbul)
+        .month, "November")
+
+    // Now, then a minute past each of the next two midnights: the 1st of
+    // December draws December without the app running.
+    let dates = awCalendarEntryDates(now: at("2026-11-29 10:00"), calendar: calendar)
+    XCTAssertEqual(dates, [at("2026-11-29 10:00"), at("2026-11-30 00:01"), at("2026-12-01 00:01")])
+    let december = awCalendarGrid(for: dates[2], calendar: calendar, marks: marksNov)
+    XCTAssertEqual(december.flatMap { $0 }.first(where: \.isToday)?.key, "2026-12-01")
+  }
+
+  func testRingContrast() throws {
+    // Light surface #FFFFFF, dark #1C1C1E: under 3:1 gets the inner ring.
+    XCTAssertTrue(awRingNeedsNeutralInner(hex: "#FFFFFF", dark: false))
+    XCTAssertFalse(awRingNeedsNeutralInner(hex: "#0A5CFF", dark: false))
+    XCTAssertTrue(awRingNeedsNeutralInner(hex: "#FFFF00", dark: false))
+    XCTAssertTrue(awRingNeedsNeutralInner(hex: "#1A1A1A", dark: true))
+    XCTAssertFalse(awRingNeedsNeutralInner(hex: "#3E9BFF", dark: true))
+    XCTAssertFalse(awRingNeedsNeutralInner(hex: "3E9BFF", dark: true), "the # is optional")
+    XCTAssertFalse(awRingNeedsNeutralInner(hex: nil, dark: false))
+    XCTAssertFalse(awRingNeedsNeutralInner(hex: "#12345", dark: false))
+    XCTAssertFalse(awRingNeedsNeutralInner(hex: "#GG0000", dark: true))
+    XCTAssertNil(awHexRGB("+12345"))
+
+    // The numbers behind it (WCAG 2): white on white is 1, #0A5CFF on white 5.27.
+    let white = (1.0, 1.0, 1.0)
+    XCTAssertEqual(awContrastRatio(white, white), 1, accuracy: 0.001)
+    XCTAssertEqual(awContrastRatio(try XCTUnwrap(awHexRGB("#0A5CFF")), white), 5.27, accuracy: 0.01)
+    XCTAssertEqual(awRelativeLuminance((0, 0, 0)), 0, accuracy: 0.0001)
+    XCTAssertEqual(awRelativeLuminance(white), 1, accuracy: 0.0001)
+    // Today's number on the dark primary: white fails (2.86), onPrimary passes.
+    let darkPrimary = try XCTUnwrap(awHexRGB("#3E9BFF"))
+    XCTAssertLessThan(awContrastRatio(white, darkPrimary), 4.5)
+    XCTAssertGreaterThanOrEqual(awContrastRatio(try XCTUnwrap(awHexRGB("#04234E")), darkPrimary), 4.5)
+  }
+
+  func testCalendarDiscFitsTheDigits() {
+    // Review fix: the disc was capped at the row height, and on the smallest
+    // cards (SE 321×148: rows of 15 pt; Display Zoom 292×141: 13.8 pt) two
+    // bold 12 pt digits poked out of today's circle.
+    let se = awCalendarDiscDiameter(rowHeight: 15, columnWidth: (321 - 24) / 7.0)
+    XCTAssertEqual(se, 17, accuracy: 0.001)
+    XCTAssertEqual(awCalendarNumberSize(diameter: se), 10.2, accuracy: 0.001)
+    let zoomed = awCalendarDiscDiameter(rowHeight: 83 / 6.0, columnWidth: (292 - 24) / 7.0)
+    XCTAssertEqual(zoomed, 83 / 6.0 + 2, accuracy: 0.001)
+    XCTAssertEqual(awCalendarNumberSize(diameter: zoomed), 10, accuracy: 0.001)
+    for (row, column) in [(15.0, 42.4), (83 / 6.0, 38.3), (20.0, 50.0), (30.0, 60.0)] {
+      let d = awCalendarDiscDiameter(rowHeight: row, columnWidth: column)
+      let size = awCalendarNumberSize(diameter: d)
+      // Two tabular digits are about 1.2 em wide, the cap height about 0.72
+      // em: the circle's chord at the cap's top and bottom must hold them.
+      let half = 0.36 * size
+      let chord = 2 * (pow(d / 2, 2) - half * half).squareRoot()
+      XCTAssertGreaterThanOrEqual(chord, 1.2 * size, "row \(row)")
+    }
+    // The big cards keep the mockup's 22 pt disc and 12 pt number.
+    XCTAssertEqual(awCalendarDiscDiameter(rowHeight: 30, columnWidth: 60), 22)
+    XCTAssertEqual(awCalendarNumberSize(diameter: 22), 12)
+    XCTAssertEqual(awCalendarDiscDiameter(rowHeight: -5, columnWidth: 2), 0)
+  }
+
+  func testCalendarTodayOnATintedHomeScreen() {
+    // Review fix: in the accented mode a filled circle and its number take
+    // one tint and today's number vanished — a ring there instead.
+    XCTAssertEqual(awCalendarTodayMark(accented: false), .filled)
+    XCTAssertEqual(awCalendarTodayMark(accented: true), .ring)
+  }
+
+  func testWeekendRedOnAMarkClearsTheTextFloor() throws {
+    // Review fix: at the mockup's 22% the dark mark put #FF6961 at 4.25:1.
+    let darkSurface = try XCTUnwrap(awHexRGB("#1C1C1E"))
+    let darkMark = awBlend(
+      try XCTUnwrap(awHexRGB("#3E9BFF")), over: darkSurface, alpha: awCalendarMarkAlpha(dark: true))
+    let darkRed = try XCTUnwrap(awHexRGB("#FF6961"))
+    XCTAssertGreaterThanOrEqual(awContrastRatio(darkRed, darkMark), 4.5)
+    XCTAssertGreaterThanOrEqual(awContrastRatio((1, 1, 1), darkMark), 4.5)
+    let old = awBlend(try XCTUnwrap(awHexRGB("#3E9BFF")), over: darkSurface, alpha: 0.22)
+    XCTAssertLessThan(awContrastRatio(darkRed, old), 4.5, "the alpha the review caught")
+
+    let white = (1.0, 1.0, 1.0)
+    let lightMark = awBlend(
+      try XCTUnwrap(awHexRGB("#0A5CFF")), over: white, alpha: awCalendarMarkAlpha(dark: false))
+    XCTAssertGreaterThanOrEqual(awContrastRatio(try XCTUnwrap(awHexRGB("#D70015")), lightMark), 4.5)
+    XCTAssertGreaterThanOrEqual(awContrastRatio((0, 0, 0), lightMark), 4.5)
+  }
+
+  func testMarksDecodeAndSurviveTheDayPick() throws {
+    // A snapshot with `marks` carries them into every entry's content: the
+    // day pick, a project's view and the stale day all keep the app's marks.
+    let withMarks = v6.replacingOccurrences(
+      of: "\"v\":6,",
+      with: #""v":6,"marks":{"from":"2026-11-01","to":"2026-12-31","days":["2026-11-03"]},"#)
+    let snapshot = try decode(withMarks)
+    let expected = AWMarks(from: "2026-11-01", to: "2026-12-31", days: ["2026-11-03"])
+    XCTAssertEqual(snapshot.marks, expected)
+    for (listId, time) in [(nil, "2026-11-13 00:01"), ("p1", "2026-11-13 00:01"), (nil, "2026-11-20 12:00")]
+      as [(String?, String)]
+    {
+      XCTAssertEqual(
+        awEntryContent(snapshot, listId: listId, at: at(time), calendar: calendar).snapshot.marks,
+        expected, "\(listId ?? "all") at \(time)")
+    }
+    XCTAssertNil(try decode(v6).marks, "no marks key: an older app")
+  }
 }

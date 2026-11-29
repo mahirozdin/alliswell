@@ -4,6 +4,7 @@ import path from 'node:path';
 import { describe, it, expect } from 'vitest';
 import {
   buildWidgetServerDays,
+  buildWidgetServerMarks,
   groupTasksForWidget,
   scopeShowsEvents,
   selectWidgetTasks,
@@ -12,6 +13,7 @@ import {
   localDayOf,
   startOfLocalDay,
   widgetDayKey,
+  widgetMarksWindow,
 } from '../../src/lib/widget-grouping.js';
 
 /**
@@ -43,7 +45,9 @@ function runCase(testCase) {
     tz,
     private: testCase.private,
   });
-  return { selected: selected.map((task) => task.id), days };
+  // OPH-495: the calendar's marks from the same selection and events.
+  const marks = buildWidgetServerMarks(selected, { events, now, tz });
+  return { selected: selected.map((task) => task.id), days, marks };
 }
 
 describe('widget grouping parity fixture', () => {
@@ -58,6 +62,7 @@ describe('widget grouping parity fixture', () => {
         const result = runCase(testCase);
         expect(result.selected).toEqual(testCase.expected.selected);
         expect(result.days).toEqual(testCase.expected.days);
+        expect(result.marks).toEqual(testCase.expected.marks);
       });
     }
   });
@@ -191,5 +196,67 @@ describe('widget grouping semantics beyond the fixture', () => {
     const ny = 'America/New_York';
     const march8 = localDayOf(new Date('2026-03-08T12:00:00.000Z'), ny);
     expect(new Date(startOfLocalDay(march8, ny)).toISOString()).toBe('2026-03-08T05:00:00.000Z');
+  });
+});
+
+describe('calendar marks semantics beyond the fixture (OPH-495)', () => {
+  const tz = 'Europe/Istanbul';
+  const key = ({ from, to }) => ({ from: widgetDayKey(from), to: widgetDayKey(to) });
+
+  it('the window is this month and the next; in December it crosses the year', () => {
+    expect(key(widgetMarksWindow(new Date('2026-11-29T07:00:00.000Z'), tz))).toEqual({
+      from: '2026-11-01',
+      to: '2026-12-31',
+    });
+    expect(key(widgetMarksWindow(new Date('2026-12-15T07:00:00.000Z'), tz))).toEqual({
+      from: '2026-12-01',
+      to: '2027-01-31',
+    });
+    // A leap February ends on the 29th.
+    expect(key(widgetMarksWindow(new Date('2028-01-31T07:00:00.000Z'), tz)).to).toBe('2028-02-29');
+  });
+
+  it('the window is the local month: 23:30 Nov 30 in New York is Dec 1 in UTC', () => {
+    const now = new Date('2026-12-01T04:30:00.000Z');
+    expect(key(widgetMarksWindow(now, 'America/New_York'))).toEqual({
+      from: '2026-11-01',
+      to: '2026-12-31',
+    });
+    expect(key(widgetMarksWindow(now, 'UTC'))).toEqual({ from: '2026-12-01', to: '2027-01-31' });
+  });
+
+  it('a completed task marks nothing; an open one its due and "when" days', () => {
+    const now = new Date('2026-11-29T07:00:00.000Z');
+    const marks = buildWidgetServerMarks(
+      [
+        { id: 'A', status: 'completed', dueAt: '2026-11-29T05:00:00.000Z' },
+        {
+          id: 'B',
+          status: 'open',
+          startAt: '2026-11-09T21:00:00.000Z', // Nov 10 local
+          dueAt: '2026-11-12T14:00:00.000Z',
+        },
+        { id: 'C', status: 'waiting', dueAt: '2026-11-03T06:00:00.000Z' },
+      ],
+      { now, tz },
+    );
+    expect(marks).toEqual({
+      from: '2026-11-01',
+      to: '2026-12-31',
+      days: ['2026-11-03', '2026-11-10', '2026-11-12'],
+    });
+  });
+
+  it('an event spanning the window start is clipped; its end is exclusive', () => {
+    const now = new Date('2026-11-29T07:00:00.000Z');
+    const marks = buildWidgetServerMarks([], {
+      events: [
+        // Oct 30 09:00 → Nov 2 00:00 local: Oct 30, 31 and Nov 1 only.
+        { id: 'E', startsAt: '2026-10-30T06:00:00.000Z', endsAt: '2026-11-01T21:00:00.000Z' },
+      ],
+      now,
+      tz,
+    });
+    expect(marks.days).toEqual(['2026-11-01']);
   });
 });

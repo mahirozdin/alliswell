@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OPH-497: a task row's completion ring. Stroked in white so the service's
+     setColorFilter (remotable at API 24) tints it: the project color, or the
+     secondary ink / success green when the task has no project color. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <solid android:color="@android:color/transparent" />
+    <stroke
+        android:width="2dp"
+        android:color="@android:color/white" />
+</shape>

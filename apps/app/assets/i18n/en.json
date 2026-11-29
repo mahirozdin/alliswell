@@ -1203,7 +1203,11 @@
     "privateTitle": "Private task",
     "privateEvent": "Private event",
     "allDay": "All day",
-    "stale": "List out of date · Open to update"
+    "stale": "List out of date · Open to update",
+    "calendar": {
+      "weekdays": "Mo Tu We Th Fr Sa Su",
+      "week": "Week {week}"
+    }
   },
   "file": {
     "add": "Add file",

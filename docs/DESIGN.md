@@ -348,6 +348,14 @@ Rules:
 - **W5 — Project color = data (G6 exception).** The row's project dot/badge uses
   the user's color; compute readable ink over it with the SAME luminance rule as
   the "Project badge" (§4) so it stays ≥ 4.5:1.
+  _(Amended 2026-11-29, OPH-497, owner:)_ the row has **no project dot and no priority
+  dot** (they cost the title its width). The project color is the **completion circle's
+  ring** (2 pt/dp stroke); done = the ring stays and the inside fills `success` green; no
+  project color = the secondary-ink ring (green once done). A user color under **3:1**
+  against the card (a ring is a boundary, W2) keeps its ring and gains a 1 pt neutral
+  (secondary) inner ring: iOS decides per scheme against #FFFFFF / #1C1C1E; Android against
+  **both** themes' backgrounds, because the launcher can switch themes without rebinding the
+  list. The 28 pt frame and the 44 pt rule (W4) are unchanged.
 - **W6 — Date header** (large/extraLarge): weekday **name** + big **day number**,
   tabular figures, mirroring the Apple-Calendar reference and DESIGN §3.3.
   _(Rev. 2026-07-28, feedback round 10 #4A/#4B — OPH-187:)_ the day number and the
@@ -358,6 +366,13 @@ Rules:
   platforms disagreed for a whole release because nobody compared them side by side.
   The header's right edge carries **today's open count** (see W9); at 0 the badge
   is hidden, because a badge reading "0" is noise, not information.
+  _(Amended 2026-11-29, OPH-497, owner — supersedes the count above and §31 C1/C5:)_ the
+  header is the **day number and the clock at one size** (40 pt/sp bold rounded, tabular)
+  with the weekday (18 semibold) over the month (18, secondary) beside the number, the two
+  lines together as tall as it. **No "+" and no open count** in the header; the rows take
+  the room. When the width runs out the clock shrinks first (iOS `minimumScaleFactor(0.6)`,
+  the date block at `layoutPriority(1)`; Android autosize 40→20 sp, the stack one line each,
+  scaled then ellipsized) — the header never wraps or clips.
 - **W9 — One number, and it is the honest one.** The count next to the date is
   "what is on me today" = **overdue + due today**, including snoozed and muted
   tasks (they are still open work). Dateless tasks are excluded — they belong to
@@ -366,6 +381,9 @@ Rules:
   pre-localized in `strings` like every other widget word.
   _(Rev. 2026-11-12, ADR-0070:)_ Dart defines the rule; the server's widget snapshot is a
   second implementation locked to the same fixture; native code still carries no rule.
+  _(Amended 2026-11-29, OPH-497:)_ the count left the header (W6); it still feeds the lock
+  screen's circle. The calendar widget's marked days (W10) follow the same split: Dart's
+  rule, the server's twin on the shared fixture, native code only looks a day up.
 - **W7 — Density per size** (WIDGETS.md §5): 4×2 = header + 3–4 rows, no bucket
   labels; 4×4 = bucketed scroll ~8–10 rows + labels/counts; extraLarge/4×6 =
   richest, optional week strip. Truncate with an honest "+N more", never silently.
@@ -373,8 +391,23 @@ Rules:
   need the height) and keeps its bucket labels, with the "+" in a narrow trailing
   column; the week strip was not built. A user-chosen **compact** density (OPH-337)
   tightens gaps and type on every size and never the circle's hit target (W4).
+  _(Amended 2026-11-29, OPH-497:)_ no "+" column on 4×2 either — the rows take the width;
+  the widget draws its own tighter inset (`contentMarginsDisabled`, medium 12/10/8 pt).
 - **W8 — Both themes + all sizes reviewed** before ship, on device (the native
   layer isn't covered by `flutter test`).
+- **W10 — The calendar widget "Takvim"** _(added 2026-11-29, OPH-495/496, owner; mockup B2)._
+  iPhone `systemMedium` only (iOS 17+; no Android this round). Header: the month name in
+  the weekend red + the year, "Hafta N" (ISO week) right in secondary ink. Monday-first
+  weekday row and a fixed 6-week grid; Saturday/Sunday in red (#D70015 light 5.38:1, #FF6961
+  dark 6.03:1); other months' days at 40 % ink. Today: a filled `primary` disc with a bold
+  number in **`onPrimary`** — the owner asked for white, but white on the dark primary
+  #3E9BFF is 2.86:1 and fails I-11, so dark uses #04234E (5.41:1); light stays white. A day
+  of this month with open work or an event: a `primary` disc at **12 % light / 18 % dark**
+  (the mockup's 22 % put the weekend red at 4.25:1). The disc may be 2 pt taller than a row
+  so two digits stay inside it on the smallest cards; the number is 0.6 × the disc, 10–12 pt.
+  On a tinted/clear home screen (`.accented`) today is a ring around a primary number and the
+  red joins the accent group. Tap → `alliswell://calendar` (Home's month grid on today's
+  month). Data: `marks` in the snapshot (WIDGETS §3.1).
 
 ## 9. Localization & text (Epic 11)
 
@@ -1609,11 +1642,11 @@ and readable.
 
 | # | Rule | Why |
 | --- | --- | --- |
-| C1 | **The header's right column is two stacked lines: the clock on top (bold, prominent), the open count under it.** The left column (day number, weekday, month) is unchanged. | The requested layout; the date block is already load-bearing and stays put. |
+| C1 | **The header's right column is two stacked lines: the clock on top (bold, prominent), the open count under it.** The left column (day number, weekday, month) is unchanged. _Superseded 2026-11-29 (OPH-497, owner): the clock alone, at the day number's size; no count (§8 W6)._ | The requested layout; the date block is already load-bearing and stays put. |
 | C2 | **The clock respects the device's 12/24-hour setting and locale**, and is drawn with tabular figures so it does not jitter. | A clock that shows 24-hour time to someone who set 12-hour is not their clock. |
 | C3 | **The clock is never a stale number pretending to be live.** On Android it ticks (`TextClock` is a `@RemoteView`, so it updates itself with no refresh budget). On iOS a widget cannot tick: `Text(date, style: .time)` renders the value from the timeline entry and holds it, and only `.timer`/`.relative`/`.offset` update live. iOS therefore gets minute-granular timeline entries — and if the system stops honouring them, the header must degrade to something that is *true* (the date block alone), never to a wrong time. | A wrong clock is worse than no clock, and this repo has already paid for "it looks right, so it is right" once (the white Android icon, round 16). |
 | C4 | **The clock never costs a data refresh, and its reload cost is measured, not assumed.** No extra snapshot writes, ever. On Android it is free (`TextClock` ticks itself). On iOS it is not free and cannot be: see the measurement below. The rule is a budget — the clock may spend **at most a fifth** of the reload floor, and the horizon that buys is computed at runtime, not hardcoded. | WidgetKit budgets a widget to roughly 40–70 reloads a day; spending them on a clock would starve the task list. |
-| C5 | **At zero open tasks the count still hides** (existing behaviour) and the clock moves to the vertical centre of the right column. | The count already hides at zero; a clock hanging off a missing second line looks broken. |
+| C5 | **At zero open tasks the count still hides** (existing behaviour) and the clock moves to the vertical centre of the right column. _Moot since OPH-497: the header has no count._ | The count already hides at zero; a clock hanging off a missing second line looks broken. |
 
 ### What building it actually measured (2026-08-10)
 

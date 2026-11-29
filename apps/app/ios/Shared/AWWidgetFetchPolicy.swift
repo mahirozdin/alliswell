@@ -151,6 +151,9 @@ struct AWServerSnapshot: Codable {
   let tz: String?
   /// `days[0]` is today in `tz`.
   let days: [AWServerDay]
+  /// OPH-495: the server twin's month marks (ADR-0070), the same shape as the
+  /// app's. Absent from an older server; the app's own marks are kept then.
+  var marks: AWMarks? = nil
 }
 
 struct AWServerDay: Codable {

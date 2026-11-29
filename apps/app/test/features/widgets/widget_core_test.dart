@@ -631,6 +631,23 @@ void main() {
       for (final c in cases.where((c) => c['private'] == true)) {
         expect(jsonEncode(c['expected']), isNot(contains('"title"')));
       }
+      // OPH-495: every case carries the calendar's marks, some hold days, and
+      // "Private widget" does not change them (dates only).
+      expect(raw, contains('"marks":'));
+      Map<String, dynamic> marks(Map<String, dynamic> c) =>
+          (c['expected'] as Map)['marks'] as Map<String, dynamic>;
+      expect(
+        cases.every((c) => (c['expected'] as Map).containsKey('marks')),
+        isTrue,
+      );
+      expect(cases.any((c) => (marks(c)['days'] as List).isNotEmpty), isTrue);
+      final open = cases.singleWhere((c) => c['name'] == _marksCaseName);
+      final hidden = cases.singleWhere(
+        (c) => c['name'] == '$_marksCaseName, private',
+      );
+      expect(hidden['private'], isTrue);
+      expect(marks(hidden), marks(open));
+      expect(marks(open)['days'], isNotEmpty);
     });
   });
 }
@@ -785,6 +802,37 @@ class _GroupingCase {
   final List<Map<String, Object?>> tasks;
   final List<Map<String, Object?>> events;
 }
+
+/// OPH-495: the calendar's month window, its case run twice (private and
+/// not) so the fixture shows "Private widget" leaves marks alone.
+const _marksCaseName = 'calendar marks: the month window';
+
+final _marksTasks = [
+  _ft('pastDue', due: '2026-11-03T09:00'),
+  _ft('whenOnly', when: '2026-11-20T00:00'),
+  _ft('whenAndDue', when: '2026-11-10T00:00', due: '2026-11-12T17:00'),
+  _ft('nextMonth', due: '2026-12-15T12:00'),
+  _ft('outside', due: '2027-01-02T12:00'),
+  _ft('dateless'),
+  _ft(
+    'doneToday',
+    due: '2026-11-29T08:00',
+    status: 'completed',
+    completed: '2026-11-29T09:00',
+  ),
+];
+
+final _marksEvents = [
+  _fe('fromLastMonth', starts: '2026-10-31T09:00', ends: '2026-11-02T09:00'),
+  _fe(
+    'allDayDecember',
+    starts: '2026-12-05T00:00',
+    ends: '2026-12-06T00:00',
+    allDay: true,
+  ),
+  _fe('pastThisMonth', starts: '2026-11-05T10:00', ends: '2026-11-05T11:00'),
+  _fe('acrossTheEdge', starts: '2026-11-30T22:00', ends: '2026-12-02T00:00'),
+];
 
 final List<_GroupingCase> _groupingCases = [
   _GroupingCase(
@@ -1063,6 +1111,53 @@ final List<_GroupingCase> _groupingCases = [
       for (var i = 1; i <= 40; i++) _ft('free${'$i'.padLeft(2, '0')}'),
     ],
   ),
+  // OPH-495: the calendar widget's marks — Home's dot rule over this and
+  // next month. A past open task and a past event this month mark; a
+  // completed task, a dateless one and anything outside the window do not.
+  _GroupingCase(
+    _marksCaseName,
+    now: '2026-11-29T10:00',
+    tasks: _marksTasks,
+    events: _marksEvents,
+  ),
+  _GroupingCase(
+    '$_marksCaseName, private',
+    now: '2026-11-29T10:00',
+    private: true,
+    tasks: _marksTasks,
+    events: _marksEvents,
+  ),
+  // The window is the LOCAL month: 23:30 on Nov 30 in New York is already
+  // Dec 1 in UTC, and the window must still be Nov–Dec, not Dec–Jan.
+  _GroupingCase(
+    'calendar marks across a month edge in New York',
+    now: '2026-11-30T23:30',
+    tz: 'America/New_York',
+    tasks: [
+      _ft('monthStart', due: '2026-11-01T00:30'),
+      _ft('tonight', due: '2026-11-30T23:45'),
+      _ft('yearsLastMinutes', due: '2026-12-31T23:30'),
+      _ft('newYear', due: '2027-01-01T00:30'),
+    ],
+    events: [
+      _fe('lateMeeting', starts: '2026-12-31T22:00', ends: '2027-01-01T01:00'),
+    ],
+  ),
+  // A `mine` scope never shows the calendar, so its marks are task days only.
+  _GroupingCase(
+    'calendar marks in a mine scope',
+    now: '2026-11-29T10:00',
+    mineFor: 'U1',
+    tasks: [
+      _ft('onMe', due: '2026-11-30T12:00', createdBy: 'U2', assignees: ['U1']),
+      _ft('mineWhen', when: '2026-12-03T00:00', createdBy: 'U1'),
+      _ft('colleagues', due: '2026-11-27T12:00', createdBy: 'U2'),
+    ],
+    events: [
+      _fe('meeting', starts: '2026-11-30T11:00', ends: '2026-11-30T12:00'),
+      _fe('offsite', starts: '2026-12-10T09:00', ends: '2026-12-10T17:00'),
+    ],
+  ),
 ];
 
 /// The fixture as it must be on disk.
@@ -1109,7 +1204,7 @@ Future<String> _renderGroupingFixture() async {
     };
     cases.add({...input, 'expected': await _groupFixtureCase(input, loc)});
   }
-  return '${const JsonEncoder.withIndent('  ').convert({'contract': 'docs/WIDGETS.md 3.2 Widget self-fetch contract', 'note': 'Written by the Dart test (UPDATE_FIXTURES=1); every other reader only compares. Instants are UTC; tz is the IANA zone every local day is taken in. expected.selected is what the replica query returns for the scope, newest id first; expected.days is GET /widget/snapshot days for that input.', 'cases': cases})}\n';
+  return '${const JsonEncoder.withIndent('  ').convert({'contract': 'docs/WIDGETS.md 3.2 Widget self-fetch contract', 'note': 'Written by the Dart test (UPDATE_FIXTURES=1); every other reader only compares. Instants are UTC; tz is the IANA zone every local day is taken in. expected.selected is what the replica query returns for the scope, newest id first; expected.days is GET /widget/snapshot days for that input; expected.marks its marks.', 'cases': cases})}\n';
 }
 
 /// One case through the app's own path: the rows into a replica, the replica
@@ -1227,6 +1322,12 @@ Future<Map<String, Object?>> _groupFixtureCase(
         projects: replica.projects,
         hideTitles: input['private']! as bool,
         instant: instant,
+      ),
+      // OPH-495: the same selection and the same (scope-gated) events.
+      'marks': buildWidgetServerMarks(
+        replica.tasks,
+        events: replica.events,
+        now: now,
       ),
     };
   } finally {

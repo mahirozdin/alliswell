@@ -3,15 +3,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:alliswell/src/app.dart';
+import 'package:alliswell/src/core/deep_link.dart';
+import 'package:alliswell/src/core/persisted_prefs.dart';
 import 'package:alliswell/src/core/retry.dart';
 import 'package:alliswell/src/features/auth/data/secret_store.dart';
 import 'package:alliswell/src/features/auth/data/token_storage.dart';
 import 'package:alliswell/src/features/auth/providers.dart';
 import 'package:alliswell/src/features/ee/providers.dart';
 import 'package:alliswell/src/features/home/home_screen.dart';
+import 'package:alliswell/src/features/home/month_calendar.dart';
 import 'package:alliswell/src/features/tasks/providers.dart';
 import 'package:alliswell/src/features/tasks/ui/task_create_sheet.dart';
 import 'package:alliswell/src/i18n/i18n.dart';
@@ -44,6 +48,20 @@ Future<Widget> _app(FakeApi api, {List<Override> extra = const []}) async {
     child: const AllisWellApp(),
   );
 }
+
+/// A day three months before today: never in today's month or week.
+DateTime _monthsAway() {
+  final now = DateTime.now();
+  return DateTime(now.year, now.month - 3, 15);
+}
+
+/// The month grid's header naming [day]'s month, in the app's language.
+Finder _calendarTitle(DateTime day) => find.descendant(
+  of: find.byType(MonthCalendar),
+  matching: find.text(
+    DateFormat.yMMMM(AwI18n.instance.locale.toLanguageTag()).format(day),
+  ),
+);
 
 void main() {
   GoRouter routerOf() => GoRouter.of(awRootNavigatorKey.currentContext!);
@@ -132,6 +150,98 @@ void main() {
     await tester.pumpAndSettle();
     expect(container.read(selectedDayProvider), isNull);
     expect(routerOf().state.uri.toString(), '/home');
+  });
+
+  // OPH-495: the calendar widget's tap, `alliswell://calendar`. A request
+  // like `?day=`: Home's MONTH grid, shown, on today's month (no selection).
+  testWidgets('the calendar widget opens Home on the month grid', (
+    tester,
+  ) async {
+    // A phone: under 600 pt Home would otherwise open on the week strip.
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final api = FakeApi();
+    await tester.pumpWidget(await _app(api));
+    await tester.pumpAndSettle();
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(HomeScreen)),
+    );
+    // The person had hidden the grid, chosen the strip and picked a day
+    // months away.
+    await container.read(homeCalendarVisibleProvider.notifier).set(false);
+    await container.read(homeCalendarModeProvider.notifier).set('week');
+    await tester.pumpAndSettle();
+    final away = _monthsAway();
+    routerOf().go('alliswell://day/${awDayParam(away)}');
+    await tester.pumpAndSettle();
+    expect(container.read(selectedDayProvider), away);
+
+    routerOf().go('alliswell://calendar');
+    await tester.pumpAndSettle();
+
+    expect(container.read(selectedDayProvider), isNull);
+    expect(container.read(homeCalendarVisibleProvider), isTrue);
+    expect(container.read(homeCalendarModeProvider), 'month');
+    expect(routerOf().state.uri.toString(), '/home');
+    expect(find.text('error.routeNotFound'.tr()), findsNothing);
+    expect(api.tasks, isEmpty);
+    // Review fix: the grid SHOWS today's month — clearing the selection left
+    // it on the day link's month (its month lives in the grid's own state).
+    expect(_calendarTitle(DateTime.now()), findsOneWidget);
+    expect(_calendarTitle(away), findsNothing);
+  });
+
+  testWidgets('the calendar link brings a wide grid paged away back to now', (
+    tester,
+  ) async {
+    wide(tester);
+    final api = FakeApi();
+    await tester.pumpWidget(await _app(api));
+    await tester.pumpAndSettle();
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(HomeScreen)),
+    );
+    await container.read(homeCalendarVisibleProvider.notifier).set(true);
+    await tester.pumpAndSettle();
+    final away = _monthsAway();
+    routerOf().go('alliswell://day/${awDayParam(away)}');
+    await tester.pumpAndSettle();
+    expect(_calendarTitle(away), findsOneWidget);
+    // The person clears the day by hand: the grid stays on that month.
+    container.read(selectedDayProvider.notifier).select(null);
+    await tester.pumpAndSettle();
+    expect(_calendarTitle(away), findsOneWidget);
+
+    routerOf().go('alliswell://calendar');
+    await tester.pumpAndSettle();
+
+    expect(_calendarTitle(DateTime.now()), findsOneWidget);
+    expect(_calendarTitle(away), findsNothing);
+  });
+
+  testWidgets('a COLD start on the calendar link replays after the session', (
+    tester,
+  ) async {
+    wide(tester);
+    tester.binding.platformDispatcher.defaultRouteNameTestValue =
+        'alliswell://calendar';
+    addTearDown(
+      tester.binding.platformDispatcher.clearDefaultRouteNameTestValue,
+    );
+    final api = FakeApi();
+    await tester.pumpWidget(await _app(api));
+    await tester.pumpAndSettle();
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(HomeScreen)),
+    );
+    expect(routerOf().state.uri.toString(), '/home');
+    expect(container.read(homeCalendarVisibleProvider), isTrue);
+    expect(container.read(homeCalendarModeProvider), 'month');
+    expect(container.read(selectedDayProvider), isNull);
+    expect(find.text('error.routeNotFound'.tr()), findsNothing);
   });
 
   testWidgets('a day link parsed while the tree builds still selects', (

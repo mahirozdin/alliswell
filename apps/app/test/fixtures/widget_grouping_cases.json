@@ -1,6 +1,6 @@
 {
   "contract": "docs/WIDGETS.md 3.2 Widget self-fetch contract",
-  "note": "Written by the Dart test (UPDATE_FIXTURES=1); every other reader only compares. Instants are UTC; tz is the IANA zone every local day is taken in. expected.selected is what the replica query returns for the scope, newest id first; expected.days is GET /widget/snapshot days for that input.",
+  "note": "Written by the Dart test (UPDATE_FIXTURES=1); every other reader only compares. Instants are UTC; tz is the IANA zone every local day is taken in. expected.selected is what the replica query returns for the scope, newest id first; expected.days is GET /widget/snapshot days for that input; expected.marks its marks.",
   "cases": [
     {
       "name": "buckets, the local day edges and the +6/+7/+30/+31 limits",
@@ -802,7 +802,21 @@
               }
             }
           }
-        ]
+        ],
+        "marks": {
+          "from": "2026-11-01",
+          "to": "2026-12-31",
+          "days": [
+            "2026-11-11",
+            "2026-11-12",
+            "2026-11-13",
+            "2026-11-14",
+            "2026-11-18",
+            "2026-11-19",
+            "2026-12-12",
+            "2026-12-13"
+          ]
+        }
       }
     },
     {
@@ -1037,7 +1051,16 @@
             ],
             "views": {}
           }
-        ]
+        ],
+        "marks": {
+          "from": "2026-11-01",
+          "to": "2026-12-31",
+          "days": [
+            "2026-11-12",
+            "2026-11-13",
+            "2026-11-14"
+          ]
+        }
       }
     },
     {
@@ -1330,7 +1353,18 @@
             ],
             "views": {}
           }
-        ]
+        ],
+        "marks": {
+          "from": "2026-10-01",
+          "to": "2026-11-30",
+          "days": [
+            "2026-10-30",
+            "2026-10-31",
+            "2026-11-01",
+            "2026-11-02",
+            "2026-11-07"
+          ]
+        }
       }
     },
     {
@@ -1643,7 +1677,20 @@
             ],
             "views": {}
           }
-        ]
+        ],
+        "marks": {
+          "from": "2026-11-01",
+          "to": "2026-12-31",
+          "days": [
+            "2026-11-01",
+            "2026-11-10",
+            "2026-11-12",
+            "2026-11-14",
+            "2026-11-16",
+            "2026-11-20",
+            "2026-11-25"
+          ]
+        }
       }
     },
     {
@@ -1956,7 +2003,15 @@
             ],
             "views": {}
           }
-        ]
+        ],
+        "marks": {
+          "from": "2026-11-01",
+          "to": "2026-12-31",
+          "days": [
+            "2026-11-12",
+            "2026-11-13"
+          ]
+        }
       }
     },
     {
@@ -2513,7 +2568,21 @@
               }
             }
           }
-        ]
+        ],
+        "marks": {
+          "from": "2026-11-01",
+          "to": "2026-12-31",
+          "days": [
+            "2026-11-10",
+            "2026-11-11",
+            "2026-11-12",
+            "2026-11-13",
+            "2026-11-14",
+            "2026-11-15",
+            "2026-11-16",
+            "2026-12-20"
+          ]
+        }
       }
     },
     {
@@ -2962,7 +3031,15 @@
               }
             }
           }
-        ]
+        ],
+        "marks": {
+          "from": "2026-11-01",
+          "to": "2026-12-31",
+          "days": [
+            "2026-11-12",
+            "2026-11-13"
+          ]
+        }
       }
     },
     {
@@ -3091,7 +3168,14 @@
             ],
             "views": {}
           }
-        ]
+        ],
+        "marks": {
+          "from": "2026-11-01",
+          "to": "2026-12-31",
+          "days": [
+            "2026-11-12"
+          ]
+        }
       }
     },
     {
@@ -3390,7 +3474,15 @@
               }
             }
           }
-        ]
+        ],
+        "marks": {
+          "from": "2026-11-01",
+          "to": "2026-12-31",
+          "days": [
+            "2026-11-10",
+            "2026-11-12"
+          ]
+        }
       }
     },
     {
@@ -4751,7 +4843,23 @@
               }
             }
           }
-        ]
+        ],
+        "marks": {
+          "from": "2026-11-01",
+          "to": "2026-12-31",
+          "days": [
+            "2026-11-01",
+            "2026-11-02",
+            "2026-11-03",
+            "2026-11-04",
+            "2026-11-05",
+            "2026-11-06",
+            "2026-11-07",
+            "2026-11-08",
+            "2026-11-09",
+            "2026-11-12"
+          ]
+        }
       }
     },
     {
@@ -5110,7 +5218,15 @@
               }
             }
           }
-        ]
+        ],
+        "marks": {
+          "from": "2026-11-01",
+          "to": "2026-12-31",
+          "days": [
+            "2026-11-12",
+            "2026-11-13"
+          ]
+        }
       }
     },
     {
@@ -5147,7 +5263,12 @@
             "buckets": [],
             "views": {}
           }
-        ]
+        ],
+        "marks": {
+          "from": "2026-11-01",
+          "to": "2026-12-31",
+          "days": []
+        }
       }
     },
     {
@@ -5406,7 +5527,17 @@
             ],
             "views": {}
           }
-        ]
+        ],
+        "marks": {
+          "from": "2026-12-01",
+          "to": "2027-01-31",
+          "days": [
+            "2026-12-29",
+            "2026-12-31",
+            "2027-01-01",
+            "2027-01-20"
+          ]
+        }
       }
     },
     {
@@ -5688,7 +5819,14 @@
             ],
             "views": {}
           }
-        ]
+        ],
+        "marks": {
+          "from": "2026-11-01",
+          "to": "2026-12-31",
+          "days": [
+            "2026-11-12"
+          ]
+        }
       }
     },
     {
@@ -6982,7 +7120,1362 @@
             ],
             "views": {}
           }
+        ],
+        "marks": {
+          "from": "2026-11-01",
+          "to": "2026-12-31",
+          "days": [
+            "2026-11-12"
+          ]
+        }
+      }
+    },
+    {
+      "name": "calendar marks: the month window",
+      "now": "2026-11-29T07:00:00.000Z",
+      "tz": "Europe/Istanbul",
+      "scope": {
+        "workspaceIds": [
+          "W1000000000000000000000000"
         ]
+      },
+      "private": false,
+      "projects": [],
+      "tasks": [
+        {
+          "id": "PASTDUE0000000000000000000",
+          "workspaceId": "W1000000000000000000000000",
+          "title": "Task pastDue",
+          "status": "open",
+          "priority": "none",
+          "sortOrder": 0,
+          "dueAt": "2026-11-03T06:00:00.000Z"
+        },
+        {
+          "id": "WHENONLY000000000000000000",
+          "workspaceId": "W1000000000000000000000000",
+          "title": "Task whenOnly",
+          "status": "open",
+          "priority": "none",
+          "sortOrder": 0,
+          "startAt": "2026-11-19T21:00:00.000Z"
+        },
+        {
+          "id": "WHENANDDUE0000000000000000",
+          "workspaceId": "W1000000000000000000000000",
+          "title": "Task whenAndDue",
+          "status": "open",
+          "priority": "none",
+          "sortOrder": 0,
+          "dueAt": "2026-11-12T14:00:00.000Z",
+          "startAt": "2026-11-09T21:00:00.000Z"
+        },
+        {
+          "id": "NEXTMONTH00000000000000000",
+          "workspaceId": "W1000000000000000000000000",
+          "title": "Task nextMonth",
+          "status": "open",
+          "priority": "none",
+          "sortOrder": 0,
+          "dueAt": "2026-12-15T09:00:00.000Z"
+        },
+        {
+          "id": "OUTSIDE0000000000000000000",
+          "workspaceId": "W1000000000000000000000000",
+          "title": "Task outside",
+          "status": "open",
+          "priority": "none",
+          "sortOrder": 0,
+          "dueAt": "2027-01-02T09:00:00.000Z"
+        },
+        {
+          "id": "DATELESS000000000000000000",
+          "workspaceId": "W1000000000000000000000000",
+          "title": "Task dateless",
+          "status": "open",
+          "priority": "none",
+          "sortOrder": 0
+        },
+        {
+          "id": "DONETODAY00000000000000000",
+          "workspaceId": "W1000000000000000000000000",
+          "title": "Task doneToday",
+          "status": "completed",
+          "priority": "none",
+          "sortOrder": 0,
+          "dueAt": "2026-11-29T05:00:00.000Z",
+          "completedAt": "2026-11-29T06:00:00.000Z"
+        }
+      ],
+      "events": [
+        {
+          "id": "FROMLASTMONTH0000000000000",
+          "workspaceId": "W1000000000000000000000000",
+          "summary": "Event fromLastMonth",
+          "startsAt": "2026-10-31T06:00:00.000Z",
+          "endsAt": "2026-11-02T06:00:00.000Z",
+          "allDay": false
+        },
+        {
+          "id": "ALLDAYDECEMBER000000000000",
+          "workspaceId": "W1000000000000000000000000",
+          "summary": "Event allDayDecember",
+          "startsAt": "2026-12-04T21:00:00.000Z",
+          "endsAt": "2026-12-05T21:00:00.000Z",
+          "allDay": true
+        },
+        {
+          "id": "PASTTHISMONTH0000000000000",
+          "workspaceId": "W1000000000000000000000000",
+          "summary": "Event pastThisMonth",
+          "startsAt": "2026-11-05T07:00:00.000Z",
+          "endsAt": "2026-11-05T08:00:00.000Z",
+          "allDay": false
+        },
+        {
+          "id": "ACROSSTHEEDGE0000000000000",
+          "workspaceId": "W1000000000000000000000000",
+          "summary": "Event acrossTheEdge",
+          "startsAt": "2026-11-30T19:00:00.000Z",
+          "endsAt": "2026-12-01T21:00:00.000Z",
+          "allDay": false
+        }
+      ],
+      "expected": {
+        "selected": [
+          "WHENONLY000000000000000000",
+          "WHENANDDUE0000000000000000",
+          "PASTDUE0000000000000000000",
+          "OUTSIDE0000000000000000000",
+          "NEXTMONTH00000000000000000",
+          "DONETODAY00000000000000000",
+          "DATELESS000000000000000000"
+        ],
+        "days": [
+          {
+            "date": "2026-11-29",
+            "openToday": 3,
+            "next": {
+              "id": "PASTDUE0000000000000000000",
+              "title": "Task pastDue",
+              "bucket": "overdue",
+              "dueAt": "2026-11-03T06:00:00.000Z",
+              "timeStyle": "day"
+            },
+            "buckets": [
+              {
+                "key": "overdue",
+                "count": 2,
+                "items": [
+                  {
+                    "id": "PASTDUE0000000000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "title": "Task pastDue",
+                    "dueAt": "2026-11-03T06:00:00.000Z",
+                    "timeStyle": "day"
+                  },
+                  {
+                    "id": "WHENANDDUE0000000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "title": "Task whenAndDue",
+                    "dueAt": "2026-11-12T14:00:00.000Z",
+                    "timeStyle": "day"
+                  }
+                ]
+              },
+              {
+                "key": "noDate",
+                "count": 1,
+                "items": [
+                  {
+                    "id": "DATELESS000000000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "title": "Task dateless"
+                  }
+                ]
+              },
+              {
+                "key": "today",
+                "count": 1,
+                "items": [
+                  {
+                    "id": "WHENONLY000000000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "title": "Task whenOnly"
+                  },
+                  {
+                    "id": "DONETODAY00000000000000000",
+                    "done": true,
+                    "priority": "none",
+                    "title": "Task doneToday",
+                    "dueAt": "2026-11-29T05:00:00.000Z",
+                    "timeStyle": "time"
+                  }
+                ]
+              },
+              {
+                "key": "thisWeek",
+                "count": 2,
+                "items": [
+                  {
+                    "id": "ACROSSTHEEDGE0000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "title": "Event acrossTheEdge",
+                    "kind": "event",
+                    "day": "2026-11-30",
+                    "dueAt": "2026-11-30T19:00:00.000Z",
+                    "endAt": "2026-12-01T21:00:00.000Z",
+                    "allDay": false,
+                    "timeStyle": "dayTime"
+                  },
+                  {
+                    "id": "ALLDAYDECEMBER000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "title": "Event allDayDecember",
+                    "kind": "event",
+                    "day": "2026-12-05",
+                    "dueAt": "2026-12-04T21:00:00.000Z",
+                    "endAt": "2026-12-05T21:00:00.000Z",
+                    "allDay": true,
+                    "timeStyle": "day"
+                  }
+                ]
+              },
+              {
+                "key": "thisMonth",
+                "count": 1,
+                "items": [
+                  {
+                    "id": "NEXTMONTH00000000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "title": "Task nextMonth",
+                    "dueAt": "2026-12-15T09:00:00.000Z",
+                    "timeStyle": "day"
+                  }
+                ]
+              }
+            ],
+            "views": {}
+          },
+          {
+            "date": "2026-11-30",
+            "openToday": 3,
+            "next": {
+              "id": "PASTDUE0000000000000000000",
+              "title": "Task pastDue",
+              "bucket": "overdue",
+              "dueAt": "2026-11-03T06:00:00.000Z",
+              "timeStyle": "day"
+            },
+            "buckets": [
+              {
+                "key": "overdue",
+                "count": 2,
+                "items": [
+                  {
+                    "id": "PASTDUE0000000000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "title": "Task pastDue",
+                    "dueAt": "2026-11-03T06:00:00.000Z",
+                    "timeStyle": "day"
+                  },
+                  {
+                    "id": "WHENANDDUE0000000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "title": "Task whenAndDue",
+                    "dueAt": "2026-11-12T14:00:00.000Z",
+                    "timeStyle": "day"
+                  }
+                ]
+              },
+              {
+                "key": "noDate",
+                "count": 1,
+                "items": [
+                  {
+                    "id": "DATELESS000000000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "title": "Task dateless"
+                  }
+                ]
+              },
+              {
+                "key": "today",
+                "count": 2,
+                "items": [
+                  {
+                    "id": "ACROSSTHEEDGE0000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "title": "Event acrossTheEdge",
+                    "kind": "event",
+                    "day": "2026-11-30",
+                    "dueAt": "2026-11-30T19:00:00.000Z",
+                    "endAt": "2026-12-01T21:00:00.000Z",
+                    "allDay": false,
+                    "timeStyle": "start"
+                  },
+                  {
+                    "id": "WHENONLY000000000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "title": "Task whenOnly"
+                  }
+                ]
+              },
+              {
+                "key": "thisWeek",
+                "count": 1,
+                "items": [
+                  {
+                    "id": "ALLDAYDECEMBER000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "title": "Event allDayDecember",
+                    "kind": "event",
+                    "day": "2026-12-05",
+                    "dueAt": "2026-12-04T21:00:00.000Z",
+                    "endAt": "2026-12-05T21:00:00.000Z",
+                    "allDay": true,
+                    "timeStyle": "day"
+                  }
+                ]
+              },
+              {
+                "key": "thisMonth",
+                "count": 1,
+                "items": [
+                  {
+                    "id": "NEXTMONTH00000000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "title": "Task nextMonth",
+                    "dueAt": "2026-12-15T09:00:00.000Z",
+                    "timeStyle": "day"
+                  }
+                ]
+              }
+            ],
+            "views": {}
+          },
+          {
+            "date": "2026-12-01",
+            "openToday": 3,
+            "next": {
+              "id": "PASTDUE0000000000000000000",
+              "title": "Task pastDue",
+              "bucket": "overdue",
+              "dueAt": "2026-11-03T06:00:00.000Z",
+              "timeStyle": "day"
+            },
+            "buckets": [
+              {
+                "key": "overdue",
+                "count": 2,
+                "items": [
+                  {
+                    "id": "PASTDUE0000000000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "title": "Task pastDue",
+                    "dueAt": "2026-11-03T06:00:00.000Z",
+                    "timeStyle": "day"
+                  },
+                  {
+                    "id": "WHENANDDUE0000000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "title": "Task whenAndDue",
+                    "dueAt": "2026-11-12T14:00:00.000Z",
+                    "timeStyle": "day"
+                  }
+                ]
+              },
+              {
+                "key": "noDate",
+                "count": 1,
+                "items": [
+                  {
+                    "id": "DATELESS000000000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "title": "Task dateless"
+                  }
+                ]
+              },
+              {
+                "key": "today",
+                "count": 2,
+                "items": [
+                  {
+                    "id": "ACROSSTHEEDGE0000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "title": "Event acrossTheEdge",
+                    "kind": "event",
+                    "day": "2026-12-01",
+                    "dueAt": "2026-11-30T19:00:00.000Z",
+                    "endAt": "2026-12-01T21:00:00.000Z",
+                    "allDay": false,
+                    "timeStyle": "end"
+                  },
+                  {
+                    "id": "WHENONLY000000000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "title": "Task whenOnly"
+                  }
+                ]
+              },
+              {
+                "key": "thisWeek",
+                "count": 1,
+                "items": [
+                  {
+                    "id": "ALLDAYDECEMBER000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "title": "Event allDayDecember",
+                    "kind": "event",
+                    "day": "2026-12-05",
+                    "dueAt": "2026-12-04T21:00:00.000Z",
+                    "endAt": "2026-12-05T21:00:00.000Z",
+                    "allDay": true,
+                    "timeStyle": "day"
+                  }
+                ]
+              },
+              {
+                "key": "thisMonth",
+                "count": 1,
+                "items": [
+                  {
+                    "id": "NEXTMONTH00000000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "title": "Task nextMonth",
+                    "dueAt": "2026-12-15T09:00:00.000Z",
+                    "timeStyle": "day"
+                  }
+                ]
+              }
+            ],
+            "views": {}
+          }
+        ],
+        "marks": {
+          "from": "2026-11-01",
+          "to": "2026-12-31",
+          "days": [
+            "2026-11-01",
+            "2026-11-02",
+            "2026-11-03",
+            "2026-11-05",
+            "2026-11-10",
+            "2026-11-12",
+            "2026-11-20",
+            "2026-11-30",
+            "2026-12-01",
+            "2026-12-05",
+            "2026-12-15"
+          ]
+        }
+      }
+    },
+    {
+      "name": "calendar marks: the month window, private",
+      "now": "2026-11-29T07:00:00.000Z",
+      "tz": "Europe/Istanbul",
+      "scope": {
+        "workspaceIds": [
+          "W1000000000000000000000000"
+        ]
+      },
+      "private": true,
+      "projects": [],
+      "tasks": [
+        {
+          "id": "PASTDUE0000000000000000000",
+          "workspaceId": "W1000000000000000000000000",
+          "title": "Task pastDue",
+          "status": "open",
+          "priority": "none",
+          "sortOrder": 0,
+          "dueAt": "2026-11-03T06:00:00.000Z"
+        },
+        {
+          "id": "WHENONLY000000000000000000",
+          "workspaceId": "W1000000000000000000000000",
+          "title": "Task whenOnly",
+          "status": "open",
+          "priority": "none",
+          "sortOrder": 0,
+          "startAt": "2026-11-19T21:00:00.000Z"
+        },
+        {
+          "id": "WHENANDDUE0000000000000000",
+          "workspaceId": "W1000000000000000000000000",
+          "title": "Task whenAndDue",
+          "status": "open",
+          "priority": "none",
+          "sortOrder": 0,
+          "dueAt": "2026-11-12T14:00:00.000Z",
+          "startAt": "2026-11-09T21:00:00.000Z"
+        },
+        {
+          "id": "NEXTMONTH00000000000000000",
+          "workspaceId": "W1000000000000000000000000",
+          "title": "Task nextMonth",
+          "status": "open",
+          "priority": "none",
+          "sortOrder": 0,
+          "dueAt": "2026-12-15T09:00:00.000Z"
+        },
+        {
+          "id": "OUTSIDE0000000000000000000",
+          "workspaceId": "W1000000000000000000000000",
+          "title": "Task outside",
+          "status": "open",
+          "priority": "none",
+          "sortOrder": 0,
+          "dueAt": "2027-01-02T09:00:00.000Z"
+        },
+        {
+          "id": "DATELESS000000000000000000",
+          "workspaceId": "W1000000000000000000000000",
+          "title": "Task dateless",
+          "status": "open",
+          "priority": "none",
+          "sortOrder": 0
+        },
+        {
+          "id": "DONETODAY00000000000000000",
+          "workspaceId": "W1000000000000000000000000",
+          "title": "Task doneToday",
+          "status": "completed",
+          "priority": "none",
+          "sortOrder": 0,
+          "dueAt": "2026-11-29T05:00:00.000Z",
+          "completedAt": "2026-11-29T06:00:00.000Z"
+        }
+      ],
+      "events": [
+        {
+          "id": "FROMLASTMONTH0000000000000",
+          "workspaceId": "W1000000000000000000000000",
+          "summary": "Event fromLastMonth",
+          "startsAt": "2026-10-31T06:00:00.000Z",
+          "endsAt": "2026-11-02T06:00:00.000Z",
+          "allDay": false
+        },
+        {
+          "id": "ALLDAYDECEMBER000000000000",
+          "workspaceId": "W1000000000000000000000000",
+          "summary": "Event allDayDecember",
+          "startsAt": "2026-12-04T21:00:00.000Z",
+          "endsAt": "2026-12-05T21:00:00.000Z",
+          "allDay": true
+        },
+        {
+          "id": "PASTTHISMONTH0000000000000",
+          "workspaceId": "W1000000000000000000000000",
+          "summary": "Event pastThisMonth",
+          "startsAt": "2026-11-05T07:00:00.000Z",
+          "endsAt": "2026-11-05T08:00:00.000Z",
+          "allDay": false
+        },
+        {
+          "id": "ACROSSTHEEDGE0000000000000",
+          "workspaceId": "W1000000000000000000000000",
+          "summary": "Event acrossTheEdge",
+          "startsAt": "2026-11-30T19:00:00.000Z",
+          "endsAt": "2026-12-01T21:00:00.000Z",
+          "allDay": false
+        }
+      ],
+      "expected": {
+        "selected": [
+          "WHENONLY000000000000000000",
+          "WHENANDDUE0000000000000000",
+          "PASTDUE0000000000000000000",
+          "OUTSIDE0000000000000000000",
+          "NEXTMONTH00000000000000000",
+          "DONETODAY00000000000000000",
+          "DATELESS000000000000000000"
+        ],
+        "days": [
+          {
+            "date": "2026-11-29",
+            "openToday": 3,
+            "next": {
+              "id": "PASTDUE0000000000000000000",
+              "bucket": "overdue",
+              "dueAt": "2026-11-03T06:00:00.000Z",
+              "timeStyle": "day"
+            },
+            "buckets": [
+              {
+                "key": "overdue",
+                "count": 2,
+                "items": [
+                  {
+                    "id": "PASTDUE0000000000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "dueAt": "2026-11-03T06:00:00.000Z",
+                    "timeStyle": "day"
+                  },
+                  {
+                    "id": "WHENANDDUE0000000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "dueAt": "2026-11-12T14:00:00.000Z",
+                    "timeStyle": "day"
+                  }
+                ]
+              },
+              {
+                "key": "noDate",
+                "count": 1,
+                "items": [
+                  {
+                    "id": "DATELESS000000000000000000",
+                    "done": false,
+                    "priority": "none"
+                  }
+                ]
+              },
+              {
+                "key": "today",
+                "count": 1,
+                "items": [
+                  {
+                    "id": "WHENONLY000000000000000000",
+                    "done": false,
+                    "priority": "none"
+                  },
+                  {
+                    "id": "DONETODAY00000000000000000",
+                    "done": true,
+                    "priority": "none",
+                    "dueAt": "2026-11-29T05:00:00.000Z",
+                    "timeStyle": "time"
+                  }
+                ]
+              },
+              {
+                "key": "thisWeek",
+                "count": 2,
+                "items": [
+                  {
+                    "id": "ACROSSTHEEDGE0000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "kind": "event",
+                    "day": "2026-11-30",
+                    "dueAt": "2026-11-30T19:00:00.000Z",
+                    "endAt": "2026-12-01T21:00:00.000Z",
+                    "allDay": false,
+                    "timeStyle": "dayTime"
+                  },
+                  {
+                    "id": "ALLDAYDECEMBER000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "kind": "event",
+                    "day": "2026-12-05",
+                    "dueAt": "2026-12-04T21:00:00.000Z",
+                    "endAt": "2026-12-05T21:00:00.000Z",
+                    "allDay": true,
+                    "timeStyle": "day"
+                  }
+                ]
+              },
+              {
+                "key": "thisMonth",
+                "count": 1,
+                "items": [
+                  {
+                    "id": "NEXTMONTH00000000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "dueAt": "2026-12-15T09:00:00.000Z",
+                    "timeStyle": "day"
+                  }
+                ]
+              }
+            ],
+            "views": {}
+          },
+          {
+            "date": "2026-11-30",
+            "openToday": 3,
+            "next": {
+              "id": "PASTDUE0000000000000000000",
+              "bucket": "overdue",
+              "dueAt": "2026-11-03T06:00:00.000Z",
+              "timeStyle": "day"
+            },
+            "buckets": [
+              {
+                "key": "overdue",
+                "count": 2,
+                "items": [
+                  {
+                    "id": "PASTDUE0000000000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "dueAt": "2026-11-03T06:00:00.000Z",
+                    "timeStyle": "day"
+                  },
+                  {
+                    "id": "WHENANDDUE0000000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "dueAt": "2026-11-12T14:00:00.000Z",
+                    "timeStyle": "day"
+                  }
+                ]
+              },
+              {
+                "key": "noDate",
+                "count": 1,
+                "items": [
+                  {
+                    "id": "DATELESS000000000000000000",
+                    "done": false,
+                    "priority": "none"
+                  }
+                ]
+              },
+              {
+                "key": "today",
+                "count": 2,
+                "items": [
+                  {
+                    "id": "ACROSSTHEEDGE0000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "kind": "event",
+                    "day": "2026-11-30",
+                    "dueAt": "2026-11-30T19:00:00.000Z",
+                    "endAt": "2026-12-01T21:00:00.000Z",
+                    "allDay": false,
+                    "timeStyle": "start"
+                  },
+                  {
+                    "id": "WHENONLY000000000000000000",
+                    "done": false,
+                    "priority": "none"
+                  }
+                ]
+              },
+              {
+                "key": "thisWeek",
+                "count": 1,
+                "items": [
+                  {
+                    "id": "ALLDAYDECEMBER000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "kind": "event",
+                    "day": "2026-12-05",
+                    "dueAt": "2026-12-04T21:00:00.000Z",
+                    "endAt": "2026-12-05T21:00:00.000Z",
+                    "allDay": true,
+                    "timeStyle": "day"
+                  }
+                ]
+              },
+              {
+                "key": "thisMonth",
+                "count": 1,
+                "items": [
+                  {
+                    "id": "NEXTMONTH00000000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "dueAt": "2026-12-15T09:00:00.000Z",
+                    "timeStyle": "day"
+                  }
+                ]
+              }
+            ],
+            "views": {}
+          },
+          {
+            "date": "2026-12-01",
+            "openToday": 3,
+            "next": {
+              "id": "PASTDUE0000000000000000000",
+              "bucket": "overdue",
+              "dueAt": "2026-11-03T06:00:00.000Z",
+              "timeStyle": "day"
+            },
+            "buckets": [
+              {
+                "key": "overdue",
+                "count": 2,
+                "items": [
+                  {
+                    "id": "PASTDUE0000000000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "dueAt": "2026-11-03T06:00:00.000Z",
+                    "timeStyle": "day"
+                  },
+                  {
+                    "id": "WHENANDDUE0000000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "dueAt": "2026-11-12T14:00:00.000Z",
+                    "timeStyle": "day"
+                  }
+                ]
+              },
+              {
+                "key": "noDate",
+                "count": 1,
+                "items": [
+                  {
+                    "id": "DATELESS000000000000000000",
+                    "done": false,
+                    "priority": "none"
+                  }
+                ]
+              },
+              {
+                "key": "today",
+                "count": 2,
+                "items": [
+                  {
+                    "id": "ACROSSTHEEDGE0000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "kind": "event",
+                    "day": "2026-12-01",
+                    "dueAt": "2026-11-30T19:00:00.000Z",
+                    "endAt": "2026-12-01T21:00:00.000Z",
+                    "allDay": false,
+                    "timeStyle": "end"
+                  },
+                  {
+                    "id": "WHENONLY000000000000000000",
+                    "done": false,
+                    "priority": "none"
+                  }
+                ]
+              },
+              {
+                "key": "thisWeek",
+                "count": 1,
+                "items": [
+                  {
+                    "id": "ALLDAYDECEMBER000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "kind": "event",
+                    "day": "2026-12-05",
+                    "dueAt": "2026-12-04T21:00:00.000Z",
+                    "endAt": "2026-12-05T21:00:00.000Z",
+                    "allDay": true,
+                    "timeStyle": "day"
+                  }
+                ]
+              },
+              {
+                "key": "thisMonth",
+                "count": 1,
+                "items": [
+                  {
+                    "id": "NEXTMONTH00000000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "dueAt": "2026-12-15T09:00:00.000Z",
+                    "timeStyle": "day"
+                  }
+                ]
+              }
+            ],
+            "views": {}
+          }
+        ],
+        "marks": {
+          "from": "2026-11-01",
+          "to": "2026-12-31",
+          "days": [
+            "2026-11-01",
+            "2026-11-02",
+            "2026-11-03",
+            "2026-11-05",
+            "2026-11-10",
+            "2026-11-12",
+            "2026-11-20",
+            "2026-11-30",
+            "2026-12-01",
+            "2026-12-05",
+            "2026-12-15"
+          ]
+        }
+      }
+    },
+    {
+      "name": "calendar marks across a month edge in New York",
+      "now": "2026-12-01T04:30:00.000Z",
+      "tz": "America/New_York",
+      "scope": {
+        "workspaceIds": [
+          "W1000000000000000000000000"
+        ]
+      },
+      "private": false,
+      "projects": [],
+      "tasks": [
+        {
+          "id": "MONTHSTART0000000000000000",
+          "workspaceId": "W1000000000000000000000000",
+          "title": "Task monthStart",
+          "status": "open",
+          "priority": "none",
+          "sortOrder": 0,
+          "dueAt": "2026-11-01T04:30:00.000Z"
+        },
+        {
+          "id": "TONIGHT0000000000000000000",
+          "workspaceId": "W1000000000000000000000000",
+          "title": "Task tonight",
+          "status": "open",
+          "priority": "none",
+          "sortOrder": 0,
+          "dueAt": "2026-12-01T04:45:00.000Z"
+        },
+        {
+          "id": "YEARSLASTMINUTES0000000000",
+          "workspaceId": "W1000000000000000000000000",
+          "title": "Task yearsLastMinutes",
+          "status": "open",
+          "priority": "none",
+          "sortOrder": 0,
+          "dueAt": "2027-01-01T04:30:00.000Z"
+        },
+        {
+          "id": "NEWYEAR0000000000000000000",
+          "workspaceId": "W1000000000000000000000000",
+          "title": "Task newYear",
+          "status": "open",
+          "priority": "none",
+          "sortOrder": 0,
+          "dueAt": "2027-01-01T05:30:00.000Z"
+        }
+      ],
+      "events": [
+        {
+          "id": "LATEMEETING000000000000000",
+          "workspaceId": "W1000000000000000000000000",
+          "summary": "Event lateMeeting",
+          "startsAt": "2027-01-01T03:00:00.000Z",
+          "endsAt": "2027-01-01T06:00:00.000Z",
+          "allDay": false
+        }
+      ],
+      "expected": {
+        "selected": [
+          "YEARSLASTMINUTES0000000000",
+          "TONIGHT0000000000000000000",
+          "NEWYEAR0000000000000000000",
+          "MONTHSTART0000000000000000"
+        ],
+        "days": [
+          {
+            "date": "2026-11-30",
+            "openToday": 2,
+            "next": {
+              "id": "MONTHSTART0000000000000000",
+              "title": "Task monthStart",
+              "bucket": "overdue",
+              "dueAt": "2026-11-01T04:30:00.000Z",
+              "timeStyle": "day"
+            },
+            "buckets": [
+              {
+                "key": "overdue",
+                "count": 1,
+                "items": [
+                  {
+                    "id": "MONTHSTART0000000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "title": "Task monthStart",
+                    "dueAt": "2026-11-01T04:30:00.000Z",
+                    "timeStyle": "day"
+                  }
+                ]
+              },
+              {
+                "key": "today",
+                "count": 1,
+                "items": [
+                  {
+                    "id": "TONIGHT0000000000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "title": "Task tonight",
+                    "dueAt": "2026-12-01T04:45:00.000Z",
+                    "timeStyle": "time"
+                  }
+                ]
+              }
+            ],
+            "views": {}
+          },
+          {
+            "date": "2026-12-01",
+            "openToday": 2,
+            "next": {
+              "id": "MONTHSTART0000000000000000",
+              "title": "Task monthStart",
+              "bucket": "overdue",
+              "dueAt": "2026-11-01T04:30:00.000Z",
+              "timeStyle": "day"
+            },
+            "buckets": [
+              {
+                "key": "overdue",
+                "count": 2,
+                "items": [
+                  {
+                    "id": "MONTHSTART0000000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "title": "Task monthStart",
+                    "dueAt": "2026-11-01T04:30:00.000Z",
+                    "timeStyle": "day"
+                  },
+                  {
+                    "id": "TONIGHT0000000000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "title": "Task tonight",
+                    "dueAt": "2026-12-01T04:45:00.000Z",
+                    "timeStyle": "day"
+                  }
+                ]
+              },
+              {
+                "key": "thisMonth",
+                "count": 2,
+                "items": [
+                  {
+                    "id": "LATEMEETING000000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "title": "Event lateMeeting",
+                    "kind": "event",
+                    "day": "2026-12-31",
+                    "dueAt": "2027-01-01T03:00:00.000Z",
+                    "endAt": "2027-01-01T06:00:00.000Z",
+                    "allDay": false,
+                    "timeStyle": "dayTime"
+                  },
+                  {
+                    "id": "YEARSLASTMINUTES0000000000",
+                    "done": false,
+                    "priority": "none",
+                    "title": "Task yearsLastMinutes",
+                    "dueAt": "2027-01-01T04:30:00.000Z",
+                    "timeStyle": "day"
+                  }
+                ]
+              }
+            ],
+            "views": {}
+          },
+          {
+            "date": "2026-12-02",
+            "openToday": 2,
+            "next": {
+              "id": "MONTHSTART0000000000000000",
+              "title": "Task monthStart",
+              "bucket": "overdue",
+              "dueAt": "2026-11-01T04:30:00.000Z",
+              "timeStyle": "day"
+            },
+            "buckets": [
+              {
+                "key": "overdue",
+                "count": 2,
+                "items": [
+                  {
+                    "id": "MONTHSTART0000000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "title": "Task monthStart",
+                    "dueAt": "2026-11-01T04:30:00.000Z",
+                    "timeStyle": "day"
+                  },
+                  {
+                    "id": "TONIGHT0000000000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "title": "Task tonight",
+                    "dueAt": "2026-12-01T04:45:00.000Z",
+                    "timeStyle": "day"
+                  }
+                ]
+              },
+              {
+                "key": "thisMonth",
+                "count": 3,
+                "items": [
+                  {
+                    "id": "LATEMEETING000000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "title": "Event lateMeeting",
+                    "kind": "event",
+                    "day": "2026-12-31",
+                    "dueAt": "2027-01-01T03:00:00.000Z",
+                    "endAt": "2027-01-01T06:00:00.000Z",
+                    "allDay": false,
+                    "timeStyle": "dayTime"
+                  },
+                  {
+                    "id": "YEARSLASTMINUTES0000000000",
+                    "done": false,
+                    "priority": "none",
+                    "title": "Task yearsLastMinutes",
+                    "dueAt": "2027-01-01T04:30:00.000Z",
+                    "timeStyle": "day"
+                  },
+                  {
+                    "id": "NEWYEAR0000000000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "title": "Task newYear",
+                    "dueAt": "2027-01-01T05:30:00.000Z",
+                    "timeStyle": "day"
+                  }
+                ]
+              }
+            ],
+            "views": {}
+          }
+        ],
+        "marks": {
+          "from": "2026-11-01",
+          "to": "2026-12-31",
+          "days": [
+            "2026-11-01",
+            "2026-11-30",
+            "2026-12-31"
+          ]
+        }
+      }
+    },
+    {
+      "name": "calendar marks in a mine scope",
+      "now": "2026-11-29T07:00:00.000Z",
+      "tz": "Europe/Istanbul",
+      "scope": {
+        "workspaceIds": [
+          "W1000000000000000000000000"
+        ],
+        "mineFor": "U1000000000000000000000000"
+      },
+      "private": false,
+      "projects": [],
+      "tasks": [
+        {
+          "id": "ONME0000000000000000000000",
+          "workspaceId": "W1000000000000000000000000",
+          "title": "Task onMe",
+          "status": "open",
+          "priority": "none",
+          "sortOrder": 0,
+          "dueAt": "2026-11-30T09:00:00.000Z",
+          "createdBy": "U2000000000000000000000000",
+          "assignees": [
+            "U1000000000000000000000000"
+          ]
+        },
+        {
+          "id": "MINEWHEN000000000000000000",
+          "workspaceId": "W1000000000000000000000000",
+          "title": "Task mineWhen",
+          "status": "open",
+          "priority": "none",
+          "sortOrder": 0,
+          "startAt": "2026-12-02T21:00:00.000Z",
+          "createdBy": "U1000000000000000000000000"
+        },
+        {
+          "id": "COLLEAGUES0000000000000000",
+          "workspaceId": "W1000000000000000000000000",
+          "title": "Task colleagues",
+          "status": "open",
+          "priority": "none",
+          "sortOrder": 0,
+          "dueAt": "2026-11-27T09:00:00.000Z",
+          "createdBy": "U2000000000000000000000000"
+        }
+      ],
+      "events": [
+        {
+          "id": "MEETING0000000000000000000",
+          "workspaceId": "W1000000000000000000000000",
+          "summary": "Event meeting",
+          "startsAt": "2026-11-30T08:00:00.000Z",
+          "endsAt": "2026-11-30T09:00:00.000Z",
+          "allDay": false
+        },
+        {
+          "id": "OFFSITE0000000000000000000",
+          "workspaceId": "W1000000000000000000000000",
+          "summary": "Event offsite",
+          "startsAt": "2026-12-10T06:00:00.000Z",
+          "endsAt": "2026-12-10T14:00:00.000Z",
+          "allDay": false
+        }
+      ],
+      "expected": {
+        "selected": [
+          "ONME0000000000000000000000",
+          "MINEWHEN000000000000000000"
+        ],
+        "days": [
+          {
+            "date": "2026-11-29",
+            "openToday": 0,
+            "next": {
+              "id": "ONME0000000000000000000000",
+              "title": "Task onMe",
+              "bucket": "thisWeek",
+              "dueAt": "2026-11-30T09:00:00.000Z",
+              "timeStyle": "day"
+            },
+            "buckets": [
+              {
+                "key": "thisWeek",
+                "count": 2,
+                "items": [
+                  {
+                    "id": "ONME0000000000000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "title": "Task onMe",
+                    "dueAt": "2026-11-30T09:00:00.000Z",
+                    "timeStyle": "day"
+                  },
+                  {
+                    "id": "MINEWHEN000000000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "title": "Task mineWhen"
+                  }
+                ]
+              }
+            ],
+            "views": {}
+          },
+          {
+            "date": "2026-11-30",
+            "openToday": 1,
+            "next": {
+              "id": "ONME0000000000000000000000",
+              "title": "Task onMe",
+              "bucket": "today",
+              "dueAt": "2026-11-30T09:00:00.000Z",
+              "timeStyle": "time"
+            },
+            "buckets": [
+              {
+                "key": "today",
+                "count": 1,
+                "items": [
+                  {
+                    "id": "ONME0000000000000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "title": "Task onMe",
+                    "dueAt": "2026-11-30T09:00:00.000Z",
+                    "timeStyle": "time"
+                  }
+                ]
+              },
+              {
+                "key": "thisWeek",
+                "count": 1,
+                "items": [
+                  {
+                    "id": "MINEWHEN000000000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "title": "Task mineWhen"
+                  }
+                ]
+              }
+            ],
+            "views": {}
+          },
+          {
+            "date": "2026-12-01",
+            "openToday": 1,
+            "next": {
+              "id": "ONME0000000000000000000000",
+              "title": "Task onMe",
+              "bucket": "overdue",
+              "dueAt": "2026-11-30T09:00:00.000Z",
+              "timeStyle": "day"
+            },
+            "buckets": [
+              {
+                "key": "overdue",
+                "count": 1,
+                "items": [
+                  {
+                    "id": "ONME0000000000000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "title": "Task onMe",
+                    "dueAt": "2026-11-30T09:00:00.000Z",
+                    "timeStyle": "day"
+                  }
+                ]
+              },
+              {
+                "key": "thisWeek",
+                "count": 1,
+                "items": [
+                  {
+                    "id": "MINEWHEN000000000000000000",
+                    "done": false,
+                    "priority": "none",
+                    "title": "Task mineWhen"
+                  }
+                ]
+              }
+            ],
+            "views": {}
+          }
+        ],
+        "marks": {
+          "from": "2026-11-01",
+          "to": "2026-12-31",
+          "days": [
+            "2026-11-30",
+            "2026-12-03"
+          ]
+        }
       }
     }
   ]

@@ -161,6 +161,23 @@ final class WidgetCompletionTests: XCTestCase {
     XCTAssertFalse(awMarkSnapshotDone(&untouched, taskId: "nope", today: "2026-11-12"))
   }
 
+  func testCompletionLeavesTheCalendarMarks() throws {
+    // Review note (OPH-496): native code must not recompute the calendar's
+    // marks (W9), so a completion from the circle leaves them as the app
+    // wrote them; the next app or server turn refreshes them (WIDGETS §3.1,
+    // "Known gap, accepted"). Pinned so a device check does not read it as a bug.
+    var json = snapshot()
+    let marks: [String: Any] = [
+      "from": "2026-11-01", "to": "2026-12-31", "days": ["2026-11-12"],
+    ]
+    json["marks"] = marks
+    XCTAssertTrue(awMarkSnapshotDone(&json, taskId: "A", today: "2026-11-12"))
+    let after = try XCTUnwrap(json["marks"] as? [String: Any])
+    XCTAssertEqual(after["days"] as? [String], ["2026-11-12"])
+    XCTAssertEqual(after["from"] as? String, "2026-11-01")
+    XCTAssertEqual(try decode(json).marks?.days, ["2026-11-12"])
+  }
+
   func testCompletionDecrementsCount() throws {
     var json = snapshot()
     awMarkSnapshotDone(&json, taskId: "A", today: "2026-11-12")

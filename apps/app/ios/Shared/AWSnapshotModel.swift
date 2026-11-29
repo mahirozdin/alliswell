@@ -40,6 +40,10 @@ struct AWSnapshot: Codable {
   // entry draws the one whose `date` is its own local day (awDayView). Absent
   // in a v5 snapshot, which then draws its top level as before.
   let days: [AWDayView]?
+  // OPH-495: Dart's month marks; absent = an older app, the grid draws unmarked.
+  // The LAST stored property and a `var` with a default, so every memberwise
+  // call site still compiles and the synthesized decoder reads it if present.
+  var marks: AWMarks? = nil
 
   static let empty = AWSnapshot(
     v: 5, generatedAt: "", locale: "en",
@@ -48,6 +52,18 @@ struct AWSnapshot: Codable {
     days: nil)
 
   var isCompact: Bool { density == "compact" }
+}
+
+/// The calendar widget's marked days (OPH-495) — `WidgetMarks` in Dart:
+/// `from` is the 1st of the app's current month, `to` the last day of the
+/// next one, `days` the sorted `yyyy-MM-dd` keys inside that window that hold
+/// an open task or an event. Dates only, never a title or an id. Native code
+/// computes none of it (DESIGN §8 W9); it only asks whether a key is in it
+/// (awIsMarked).
+struct AWMarks: Codable, Equatable {
+  let from: String
+  let to: String
+  let days: [String]
 }
 
 struct AWDate: Codable {
@@ -189,7 +205,7 @@ extension AWSnapshot {
     let picked = AWSnapshot(
       v: v, generatedAt: generatedAt, locale: locale, date: date, strings: words,
       openToday: view.openToday, clockFormat: clockFormat, buckets: view.buckets,
-      next: view.next, lists: lists, views: nil, density: density, days: nil)
+      next: view.next, lists: lists, views: nil, density: density, days: nil, marks: marks)
     return (picked, lists?.first { $0.id == listId })
   }
 }

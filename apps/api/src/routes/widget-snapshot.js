@@ -7,10 +7,12 @@ import {
   WIDGET_PLANNING_STATUSES,
   WIDGET_SNAPSHOT_DAYS,
   buildWidgetServerDays,
+  buildWidgetServerMarks,
   localDayOf,
   scopeShowsEvents,
   selectWidgetTasks,
   startOfLocalDay,
+  widgetMarksWindow,
 } from '../lib/widget-grouping.js';
 import { widgetRateLimit } from './widget-tokens.js';
 
@@ -126,6 +128,21 @@ const daySchema = {
   },
 };
 
+const dayKeySchema = { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' };
+
+const marksSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['from', 'to', 'days'],
+  description:
+    'The calendar widget (OPH-495): the local days of this and next month in tz that hold an open task (due or "when" day) or a calendar event. Dates only, never content.',
+  properties: {
+    from: { ...dayKeySchema, description: 'The 1st of the current local month.' },
+    to: { ...dayKeySchema, description: 'The last day of the next local month.' },
+    days: { type: 'array', items: dayKeySchema, description: 'Marked days, ascending.' },
+  },
+};
+
 /** The query as the ETag sees it: every parameter, defaults filled in. */
 function normalisedQuery({ tz, workspaceIds, mine, private: hide, days }) {
   return new URLSearchParams({
@@ -171,7 +188,7 @@ export default async function widgetSnapshotRoutes(app) {
       config: widgetRateLimit,
       schema: {
         description:
-          "The home-screen widget's per-day views (today and the next days) for the widget token's user, in the client's time zone. Widget token (`aww_…`) only; words-free (bucket keys, instants, time styles); `private=1` (the default) sends no title. `ETag` + `If-None-Match` → 304; `Cache-Control: no-store`.",
+          "The home-screen widget's per-day views (today and the next days) and `marks`, the days of this and next month that hold open work or events, for the widget token's user, in the client's time zone. Widget token (`aww_…`) only; words-free (bucket keys, instants, time styles); `private=1` (the default) sends no title. `ETag` + `If-None-Match` → 304; `Cache-Control: no-store`.",
         querystring: {
           type: 'object',
           required: ['tz', 'workspaceIds'],
@@ -218,6 +235,7 @@ export default async function widgetSnapshotRoutes(app) {
               generatedAt: { type: 'string', description: 'Server clock; informative only.' },
               tz: { type: 'string' },
               days: { type: 'array', items: daySchema },
+              marks: marksSchema,
             },
           },
           304: { type: 'null', description: 'Not modified: If-None-Match named the ETag.' },
@@ -318,16 +336,26 @@ export default async function widgetSnapshotRoutes(app) {
 
       let events = [];
       if (scopeShowsEvents(scope)) {
-        // Only what the days can draw: not finished before today, starting
-        // before the last day's horizon ends.
-        const until = new Date(startOfLocalDay(today + params.days + WIDGET_HORIZON_DAYS, tz));
+        // What the days can draw (not finished before today, starting
+        // before the last day's horizon ends) widened to the calendar's
+        // window (OPH-495): from the 1st of this month — a past event this
+        // month is a mark, and the days' grouping drops it — to the end of
+        // next month. `since` stays the completed-today task bound.
+        const w = widgetMarksWindow(now, tz);
+        const eventsSince = new Date(startOfLocalDay(w.from, tz));
+        const eventsUntil = new Date(
+          Math.max(
+            startOfLocalDay(today + params.days + WIDGET_HORIZON_DAYS, tz),
+            startOfLocalDay(w.to + 1, tz),
+          ),
+        );
         events = (
           await app
             .db('calendar_external_events')
             .where({ workspace_id: params.workspaceIds[0] })
             .whereNull('deleted_at')
-            .where('ends_at', '>', since)
-            .where('starts_at', '<', until)
+            .where('ends_at', '>', eventsSince)
+            .where('starts_at', '<', eventsUntil)
             .orderBy([
               { column: 'starts_at', order: 'asc' },
               { column: 'id', order: 'asc' },
@@ -351,10 +379,12 @@ export default async function widgetSnapshotRoutes(app) {
         days: params.days,
       });
 
+      const marks = buildWidgetServerMarks(tasks, { events, now, tz });
+
       const query = normalisedQuery(params);
       const digest = crypto
         .createHash('sha256')
-        .update(JSON.stringify({ v: 1, tz, days, query }))
+        .update(JSON.stringify({ v: 1, tz, days, marks, query }))
         .digest('hex')
         .slice(0, 32);
       const etag = `"${digest}"`;
@@ -362,7 +392,7 @@ export default async function widgetSnapshotRoutes(app) {
       if (matches(request.headers['if-none-match'], etag)) {
         return reply.code(304).send();
       }
-      return { v: 1, generatedAt: now.toISOString(), tz, days };
+      return { v: 1, generatedAt: now.toISOString(), tz, days, marks };
     },
   );
 }

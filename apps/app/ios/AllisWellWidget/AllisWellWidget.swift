@@ -92,7 +92,11 @@ func loadAWDrawnSnapshot(fetch: Bool) async -> AWSnapshot {
     guard let fetcher = AWWidgetFetcher.live() else { return loadAWSnapshot() }
     let turn = await fetcher.turn(fetch: fetch, today: awToday)
     fetcher.session.finishTasksAndInvalidate()
-    if turn.changed { WidgetCenter.shared.reloadTimelines(ofKind: kWidgetKind) }
+    if turn.changed {
+      // OPH-496: the calendar draws the same snapshot's marks.
+      WidgetCenter.shared.reloadTimelines(ofKind: kWidgetKind)
+      WidgetCenter.shared.reloadTimelines(ofKind: kAWCalendarWidgetKind)
+    }
     return turn.snapshot
   #else
     return loadAWSnapshot()
@@ -543,77 +547,55 @@ func awOpenTodayLabel(_ snap: AWSnapshot) -> String? {
   return "\(count)"
 }
 
-private func priorityColor(_ p: String) -> Color? {
-  switch p {
-  case "urgent": return Color(red: 0.86, green: 0.15, blue: 0.15)
-  case "high": return Color(red: 0.76, green: 0.25, blue: 0.05)
-  case "medium": return Color(red: 0.71, green: 0.33, blue: 0.04)
-  case "low": return Color(red: 0.02, green: 0.47, blue: 0.34)
-  default: return nil
-  }
-}
-
 // MARK: - Views
 
 struct AWDateHeader: View {
   let date: AWDate
   let clock: String?
-  let openToday: String?
-  /// OPH-333: the "+"'s spoken label, pre-localized by the app.
-  let addLabel: String
 
   var body: some View {
     // OPH-187 (round 10 #4A): `.firstTextBaseline` aligned a 34 pt number's
     // baseline to a 14 pt label's, which left the month line hanging below and
     // read as a typo. Optically centred instead — and Android draws the same
-    // header the same way now (DESIGN §8 W6 applies W1's parity rule to LAYOUT,
-    // not just color; the two platforms disagreed for a whole release).
+    // header the same way (DESIGN §8 W6 applies W1's parity rule to LAYOUT).
+    //
+    // OPH-497 (owner revision): the day number and the clock share one size,
+    // 40 pt bold rounded with tabular digits; the weekday and the month stack
+    // beside the number in two 18 pt lines whose height together matches it.
+    // The "+" and the open count left the header — the rows took the room.
     HStack(alignment: .center, spacing: 8) {
+      // The date block is measured first (layoutPriority 1) and the clock
+      // takes what is left, scaling down to 0.6 — a 12-hour "11:59 PM" at
+      // 40 pt next to "Wednesday" on a 292 pt large card must shrink the
+      // clock, not truncate the weekday (review fix).
       Text(date.day)
-        .font(.system(size: 34, weight: .bold, design: .rounded))
+        .font(.system(size: 40, weight: .bold, design: .rounded))
         .monospacedDigit()
+        .lineLimit(1)
+        .layoutPriority(1)
       VStack(alignment: .leading, spacing: 0) {
-        Text(date.weekday).font(.subheadline.weight(.semibold))
-        Text(date.month).font(.caption).foregroundStyle(.secondary)
+        Text(date.weekday)
+          .font(.system(size: 18, weight: .semibold))
+          .lineLimit(1)
+          .minimumScaleFactor(0.8)
+        Text(date.month)
+          .font(.system(size: 18))
+          .foregroundStyle(.secondary)
+          .lineLimit(1)
+          .minimumScaleFactor(0.8)
       }
-      Spacer()
-      // OPH-253 (round 17 #4): the clock on top, the count under it, both hard
-      // against the trailing edge.
-      //
-      // `.trailing` is load-bearing, not taste. Two lines of different widths
-      // under a `Spacer()` default to leading, which leaves the shorter one
-      // hanging in mid-air — the SAME complaint #4A fixed on this header once
-      // already, when a baseline-aligned month line read as a typo.
-      //
-      // C5 needs no special case: at zero open tasks the count is nil, the
-      // VStack collapses to the clock alone, and the HStack's `.center` puts it
-      // on the date block's optical centre by itself.
-      if clock != nil || openToday != nil {
-        VStack(alignment: .trailing, spacing: 0) {
-          if let clock {
-            Text(clock)
-              .font(.title3.weight(.bold))
-              .monospacedDigit()
-              .lineLimit(1)
-          }
-          // #4B: what is on you today — overdue + due today. Pre-localized by
-          // the app; hidden at zero, because a badge reading "0" is noise (W9).
-          if let openToday {
-            Text(openToday)
-              .font(.caption.weight(.semibold))
-              .monospacedDigit()
-              // Turkish says it in more words than English does; scale before
-              // wrapping, because a two-line count under the clock would push
-              // the whole header taller and shove the task list down.
-              .lineLimit(1)
-              .minimumScaleFactor(0.8)
-              .foregroundStyle(.secondary)
-          }
-        }
+      .layoutPriority(1)
+      Spacer(minLength: 4)
+      // OPH-253: hard against the trailing edge, tabular so the minutes do
+      // not jitter (C1, C2). Nil past the horizon or when stale (C3): the
+      // date block alone stays true.
+      if let clock {
+        Text(clock)
+          .font(.system(size: 40, weight: .bold, design: .rounded))
+          .monospacedDigit()
+          .lineLimit(1)
+          .minimumScaleFactor(0.6)
       }
-      // OPH-333: last in the row, so the clock and the count keep the edge
-      // they are measured against (C1–C5) and the "+" sits outside them.
-      AWAddLink(label: addLabel)
     }
   }
 }
@@ -622,15 +604,16 @@ struct AWDateHeader: View {
 /// #0A5CFF, dark #3E9BFF — the same pair Android carries as `aw_widget_accent`.
 /// Both clear the 3:1 icon floor on the widget's background (W2). One source
 /// file serves iOS and macOS (OPH-335), so the dynamic color is built from
-/// whichever toolkit the platform has.
+/// whichever toolkit the platform has. Internal since OPH-496: the calendar
+/// widget (AWCalendarWidget.swift) draws today's circle in it.
 #if canImport(UIKit)
-  private let awPrimary = Color(UIColor { traits in
+  let awPrimary = Color(UIColor { traits in
     traits.userInterfaceStyle == .dark
       ? UIColor(red: 0x3E / 255.0, green: 0x9B / 255.0, blue: 0xFF / 255.0, alpha: 1)
       : UIColor(red: 0x0A / 255.0, green: 0x5C / 255.0, blue: 0xFF / 255.0, alpha: 1)
   })
 #else
-  private let awPrimary = Color(NSColor(name: nil) { appearance in
+  let awPrimary = Color(NSColor(name: nil) { appearance in
     appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
       ? NSColor(red: 0x3E / 255.0, green: 0x9B / 255.0, blue: 0xFF / 255.0, alpha: 1)
       : NSColor(red: 0x0A / 255.0, green: 0x5C / 255.0, blue: 0xFF / 255.0, alpha: 1)
@@ -640,30 +623,45 @@ struct AWDateHeader: View {
 /// The card behind the rows: the system's own background on each platform, so
 /// the OS themes it (DESIGN W3 — no fake glass).
 #if canImport(UIKit)
-  private let awWidgetBackground = Color(.systemBackground)
+  let awWidgetBackground = Color(.systemBackground)
 #else
-  private let awWidgetBackground = Color(nsColor: .windowBackgroundColor)
+  let awWidgetBackground = Color(nsColor: .windowBackgroundColor)
 #endif
 
-/// OPH-333: the widget's "+" — a deep link into the app's create sheet, not an
-/// App Intent. Adding needs a title and a widget cannot take text, so the only
-/// honest thing a button here can do is bring the app forward ready to type.
-/// 44 pt hit target (DESIGN W4 / rule 11). On large/extraLarge it closes the
-/// date header; systemMedium draws no header, so there it gets a narrow column
-/// of its own rather than costing a row (WIDGETS §5: one "+" at 4×2 too).
-struct AWAddLink: View {
-  let label: String
-  var body: some View {
-    Link(destination: URL(string: "alliswell://add")!) {
-      Image(systemName: "plus.circle.fill")
-        .font(.title2)
-        .foregroundStyle(awPrimary)
-        .frame(width: 44, height: 44)
-        .contentShape(Rectangle())
+/// A color with one value per theme, from `0xRRGGBB`, built from whichever
+/// toolkit the platform has (the awPrimary pattern).
+private func awThemed(light: UInt32, dark: UInt32) -> Color {
+  #if canImport(UIKit)
+    func ui(_ hex: UInt32) -> UIColor {
+      UIColor(
+        red: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
+        blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
     }
-    .accessibilityLabel(label)
-  }
+    return Color(UIColor { traits in traits.userInterfaceStyle == .dark ? ui(dark) : ui(light) })
+  #else
+    func ns(_ hex: UInt32) -> NSColor {
+      NSColor(
+        red: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
+        blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+    }
+    return Color(NSColor(name: nil) { appearance in
+      appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? ns(dark) : ns(light)
+    })
+  #endif
 }
+
+/// DESIGN `AwTokens.success` (OPH-497): a finished row's filled circle.
+/// #0D7A33 on white is 5.46:1, #30D158 on the dark surface 8.42:1.
+let awSuccess = awThemed(light: 0x0D7A33, dark: 0x30D158)
+
+/// The theme's `onPrimary` (OPH-496): today's number on the calendar's
+/// primary circle. Dark is NOT white — white on #3E9BFF is 2.86:1 and fails
+/// I-11; #04234E on it is 5.41:1 (a deliberate deviation from the mockup).
+let awOnPrimary = awThemed(light: 0xFFFFFF, dark: 0x04234E)
+
+/// The calendar's weekend red (OPH-496, owner-approved): #D70015 on white is
+/// 5.38:1, #FF6961 on the dark surface 6.03:1 — both clear 4.5:1 for text.
+let awWeekendRed = awThemed(light: 0xD70015, dark: 0xFF6961)
 
 struct AWTaskRowView: View {
   let row: AWTaskRow
@@ -705,11 +703,11 @@ struct AWTaskRowView: View {
       // complaint is completing the wrong thing by accident (DESIGN W4).
       // OPH-462: a task only the server's view holds draws the plain circle —
       // the app has no copy to complete — and its tap opens the app.
+      // OPH-497: the circle's ring is the project's color (the trailing
+      // project dot and the leading priority dot are gone).
       if #available(iOS 17.0, macOS 14.0, *), row.canCompleteInPlace {
         Button(intent: AWWidgetCompleteIntent(taskId: row.id)) {
-          Image(systemName: "circle")
-            .foregroundStyle(Color.secondary)
-            .imageScale(.medium)
+          AWCheckCircle(done: row.done, ringHex: row.projectColor)
             .frame(width: 28, height: 28)
             .contentShape(Rectangle())
         }
@@ -719,26 +717,44 @@ struct AWTaskRowView: View {
       } else {
         // #50, PR2-08: the same 28 pt frame as the button's, so every row's
         // circle and title start at the same inset.
-        Image(systemName: row.done ? "largecircle.fill.circle" : "circle")
-          .foregroundStyle(row.done ? Color.green : Color.secondary)
-          .imageScale(.medium)
+        AWCheckCircle(done: row.done, ringHex: row.projectColor)
           .frame(width: 28, height: 28)
       }
-      if let flag = priorityColor(row.priority) {
-        Circle().fill(flag).frame(width: 6, height: 6)
-      }
       Text(row.title)
-        .font(compact ? .caption : .footnote)
+        .font(compact ? .subheadline : .callout)
         .lineLimit(1)
         .strikethrough(row.done)
       Spacer(minLength: 4)
       if let time = row.time {
-        Text(time).font(.caption2).foregroundStyle(.secondary).monospacedDigit()
-      }
-      if let color = awColor(hex: row.projectColor) {
-        Circle().fill(color).frame(width: 8, height: 8)
+        Text(time).font(.caption).foregroundStyle(.secondary).monospacedDigit()
       }
     }
+  }
+}
+
+/// OPH-497: a row's completion circle, 20 pt inside its 28 pt hit frame. The
+/// ring is the task's project color, or grey without one (green once done);
+/// a finished task keeps its ring and fills green. A project color under 3:1
+/// on the widget's surface (awRingNeedsNeutralInner) gets a thin neutral ring
+/// just inside it, so the circle's boundary never disappears (I-11, W2).
+struct AWCheckCircle: View {
+  let done: Bool
+  let ringHex: String?
+  @Environment(\.colorScheme) var scheme
+
+  var body: some View {
+    let project = awColor(hex: ringHex)
+    let ring = project ?? (done ? awSuccess : Color.secondary)
+    ZStack {
+      if done {
+        Circle().fill(awSuccess).padding(3)
+      }
+      Circle().strokeBorder(ring, lineWidth: 2)
+      if project != nil && awRingNeedsNeutralInner(hex: ringHex, dark: scheme == .dark) {
+        Circle().strokeBorder(Color.secondary, lineWidth: 1).padding(2)
+      }
+    }
+    .frame(width: 20, height: 20)
   }
 }
 
@@ -755,12 +771,13 @@ struct AWEventRowView: View {
         .foregroundStyle(Color.secondary)
         .imageScale(.medium)
         .frame(width: 28, height: 28)
+      // OPH-497: the task rows' type sizes, so a list reads as one.
       Text(row.title)
-        .font(compact ? .caption : .footnote)
+        .font(compact ? .subheadline : .callout)
         .lineLimit(1)
       Spacer(minLength: 4)
       if let time = row.time {
-        Text(time).font(.caption2).foregroundStyle(.secondary).monospacedDigit()
+        Text(time).font(.caption).foregroundStyle(.secondary).monospacedDigit()
       }
     }
   }
@@ -802,15 +819,17 @@ struct AllisWellWidgetEntryView: View {
   var entry: AWEntry
   /// OPH-451 (IOS-09): the heights the medium list is fitted with, scaled
   /// with the reader's text size — a bucket label or "+N" line, and a row's
-  /// text (a row is never shorter than its 28 pt circle).
+  /// text (a row is never shorter than its 28 pt circle). OPH-497: the title
+  /// is `.callout` now, a 21 pt line at the default size.
   @ScaledMetric(relativeTo: .caption2) private var lineHeight: CGFloat = 14
-  @ScaledMetric(relativeTo: .footnote) private var rowTextHeight: CGFloat = 18
+  @ScaledMetric(relativeTo: .callout) private var rowTextHeight: CGFloat = 21
 
-  /// OPH-451 (IOS-09): medium's inner inset is sideways only. The system's own
-  /// content margin already insets the card; 12 pt more top and bottom left a
-  /// 163 pt card about 107 pt for rows, and the fourth row was drawn half
-  /// outside it.
-  private var verticalPadding: CGFloat { family == .systemMedium ? 0 : 14 }
+  /// OPH-497: the widget draws its own inset (the configurable widget turns
+  /// the system's content margins off), tighter than the system's so the
+  /// rows get the width: medium 12 sideways, 10 on top, 8 below; the larger
+  /// sizes 14 / 12 / 12. Medium's height is still fitted to whole rows below.
+  private var topPadding: CGFloat { family == .systemMedium ? 10 : 12 }
+  private var bottomPadding: CGFloat { family == .systemMedium ? 8 : 12 }
   private var horizontalPadding: CGFloat { family == .systemMedium ? 12 : 14 }
 
   /// The buckets this entry draws. Medium has no header to give way, so its
@@ -823,13 +842,12 @@ struct AllisWellWidgetEntryView: View {
     metrics.line = Double(lineHeight)
     metrics.row = max(28, Double(rowTextHeight))
     return awFitBuckets(
-      snap.buckets, budget: budget, height: Double(height - 2 * verticalPadding),
+      snap.buckets, budget: budget, height: Double(height - topPadding - bottomPadding),
       titled: entry.list != nil, metrics: metrics)
   }
 
   var body: some View {
     let snap = entry.snapshot
-    let addLabel = snap.strings?["addTask"] ?? "Add task"
     // OPH-253, measured on device: a full list is TALLER than a systemLarge
     // card, and an oversized child centres itself — so the widget was losing
     // pixels at BOTH ends, and the top end is where the header lives. The day
@@ -844,52 +862,44 @@ struct AllisWellWidgetEntryView: View {
     // bottom: the list already has a vocabulary for being cut short ("+N"), and
     // the header does not.
     GeometryReader { geo in
-      // OPH-333: the medium size has no date header to carry the "+", so it
-      // gets a narrow trailing column — 44 pt of width instead of a row.
-      HStack(alignment: .top, spacing: 4) {
-        VStack(alignment: .leading, spacing: snap.isCompact ? 4 : 8) {
-          if family != .systemMedium {
-            AWDateHeader(
-              date: awHeaderDate(for: entry),
-              clock: awClockLabel(for: entry),
-              openToday: awOpenTodayLabel(snap),
-              addLabel: addLabel)
-          }
-          // OPH-336: a widget set to one project names it — two widgets set
-          // to two projects have to be told apart at a glance. The whole
-          // list draws no title, exactly as before there was a choice.
-          if let list = entry.list {
-            AWListTitle(list: list)
-          }
-          if entry.stale {
-            // OPH-451: past the last day the app wrote. The old list is not
-            // drawn under this date; the header above stays true.
-            Spacer()
-            Text(awStaleText(snap))
-              .font(.subheadline).foregroundStyle(.secondary)
-              .multilineTextAlignment(.center)
-              .frame(maxWidth: .infinity, alignment: .center)
-            Spacer()
-          } else if snap.buckets.isEmpty {
-            Spacer()
-            Text(snap.strings?["allCaughtUp"] ?? "All caught up")
-              .font(.subheadline).foregroundStyle(.secondary)
-              .frame(maxWidth: .infinity, alignment: .center)
-            Spacer()
-          } else {
-            ForEach(shownBuckets(snap, height: geo.size.height)) {
-              AWBucketView(bucket: $0, compact: snap.isCompact, strings: snap.strings)
-            }
-          }
-          // OPH-451: no trailing Spacer — the frame below already pins the
-          // list to the top, and the spacer's gap cost medium a whole row.
+      // OPH-497: no "+" column on medium any more — the list takes the width.
+      VStack(alignment: .leading, spacing: snap.isCompact ? 4 : 8) {
+        if family != .systemMedium {
+          AWDateHeader(date: awHeaderDate(for: entry), clock: awClockLabel(for: entry))
         }
-        if family == .systemMedium {
-          AWAddLink(label: addLabel)
+        // OPH-336: a widget set to one project names it — two widgets set
+        // to two projects have to be told apart at a glance. The whole
+        // list draws no title, exactly as before there was a choice.
+        if let list = entry.list {
+          AWListTitle(list: list)
         }
+        if entry.stale {
+          // OPH-451: past the last day the app wrote. The old list is not
+          // drawn under this date; the header above stays true.
+          Spacer()
+          Text(awStaleText(snap))
+            .font(.subheadline).foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity, alignment: .center)
+          Spacer()
+        } else if snap.buckets.isEmpty {
+          Spacer()
+          Text(snap.strings?["allCaughtUp"] ?? "All caught up")
+            .font(.subheadline).foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .center)
+          Spacer()
+        } else {
+          ForEach(shownBuckets(snap, height: geo.size.height)) {
+            AWBucketView(bucket: $0, compact: snap.isCompact, strings: snap.strings)
+          }
+        }
+        // OPH-451: no trailing Spacer — the frame below already pins the
+        // list to the top, and the spacer's gap cost medium a whole row.
       }
+      .frame(maxWidth: .infinity, alignment: .leading)
       .padding(.horizontal, horizontalPadding)
-      .padding(.vertical, verticalPadding)
+      .padding(.top, topPadding)
+      .padding(.bottom, bottomPadding)
       .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
     }
     .widgetURL(URL(string: "alliswell://open"))
@@ -1028,6 +1038,23 @@ struct AWListTitle: View {
   }
 #endif
 
+/// OPH-497: the configurable widget turns the system's content margins off so
+/// the list can draw its own, tighter inset. The lock screen's families keep
+/// exactly the margins the system gives them — this puts them back.
+@available(iOS 17.0, macOS 14.0, *)
+private struct AWAccessoryMargins: ViewModifier {
+  @Environment(\.widgetFamily) private var family
+  @Environment(\.widgetContentMargins) private var margins
+
+  @ViewBuilder func body(content: Content) -> some View {
+    if awIsAccessory(family) {
+      content.padding(margins)
+    } else {
+      content
+    }
+  }
+}
+
 /// One root for every family and both providers (OPH-336): the lock screen's
 /// views on iOS, the list everywhere else, and the system background only
 /// where a card belongs.
@@ -1037,15 +1064,18 @@ struct AWWidgetRootView: View {
 
   var body: some View {
     if #available(iOS 17.0, macOS 14.0, *) {
-      content.containerBackground(for: .widget) {
-        awIsAccessory(family) ? Color.clear : awWidgetBackground
-      }
+      content
+        .modifier(AWAccessoryMargins())
+        .containerBackground(for: .widget) {
+          awIsAccessory(family) ? Color.clear : awWidgetBackground
+        }
     } else if awIsAccessory(family) {
       // iOS 16's lock screen: no card behind a glyph the system tints.
       content
     } else {
+      // OPH-497: iOS 16 has no system content margins; the list's own inset
+      // (AllisWellWidgetEntryView) is the whole inset, as on iOS 17+.
       content
-        .padding()
         .background(awWidgetBackground)
     }
   }
@@ -1126,5 +1156,8 @@ struct AllisWellConfigurableWidget: Widget {
     .configurationDisplayName("AllisWell")
     .description("Your tasks at a glance — overdue, today and beyond.")
     .supportedFamilies(awFamilies)
+    // OPH-497: the list draws its own inset; AWAccessoryMargins gives the
+    // lock screen's families the system's back.
+    .contentMarginsDisabled()
   }
 }

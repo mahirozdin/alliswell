@@ -13,6 +13,9 @@
 //  the first is always listed and steps aside at runtime on 17+ (see its doc
 //  comment in AllisWellWidget.swift).
 //
+//  OPH-496: the calendar widget ("Takvim", systemMedium, iOS 17+) rides in the
+//  same `#available` block — a second one would be the same check twice.
+//
 
 import SwiftUI
 import WidgetKit
@@ -23,6 +26,7 @@ struct AllisWellWidgetBundle: WidgetBundle {
     AllisWellWidget()
     if #available(iOS 17.0, *) {
       AllisWellConfigurableWidget()
+      AWCalendarWidget()
     }
     #if canImport(AlarmKit)
       if #available(iOS 26.0, *) {

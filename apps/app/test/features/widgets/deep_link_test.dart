@@ -143,6 +143,34 @@ void main() {
       },
     );
 
+    test('the calendar widget opens Home\'s month grid (OPH-495)', () {
+      expect(kAwCalendarLocation, '/home?calendar=1');
+      expect(
+        awRouteForUri(Uri.parse('alliswell://calendar')),
+        kAwCalendarLocation,
+      );
+      // The trailing-slash form some launchers hand over, as for "+".
+      expect(
+        awRouteForUri(Uri.parse('alliswell://calendar/')),
+        kAwCalendarLocation,
+      );
+      expect(awIsBackgroundAction(Uri.parse('alliswell://calendar')), isFalse);
+    });
+
+    test('the calendar link takes no month and no parameters', () {
+      // Untrusted input: anything past the bare form is not understood.
+      for (final raw in [
+        'alliswell://calendar/2026-11',
+        'alliswell://calendar?x=1',
+        'alliswell://calendar?month=2026-11',
+        'alliswell://calendars',
+        'alliswell://calendar/../task/$id',
+        'https://calendar',
+      ]) {
+        expect(awRouteForUri(Uri.parse(raw)), isNull, reason: raw);
+      }
+    });
+
     test('"+" takes no parameters — a link cannot write the title', () {
       // A URL is untrusted input. If `?title=` were honoured, any calendar
       // invite or email could put words into the field the person saves.

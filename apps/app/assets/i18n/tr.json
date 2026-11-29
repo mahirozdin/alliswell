@@ -1202,7 +1202,11 @@
     "privateTitle": "Gizli görev",
     "privateEvent": "Gizli etkinlik",
     "allDay": "Tüm gün",
-    "stale": "Liste güncel değil · Güncellemek için aç"
+    "stale": "Liste güncel değil · Güncellemek için aç",
+    "calendar": {
+      "weekdays": "Pt Sa Ça Pe Cu Ct Pz",
+      "week": "Hafta {week}"
+    }
   },
   "file": {
     "add": "Dosya ekle",

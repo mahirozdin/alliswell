@@ -18,3 +18,7 @@
 "Marks an AllisWell task done." = "Bir AllisWell görevini tamamlandı olarak işaretler.";
 "List" = "Liste";
 "Choose which list this widget shows." = "Bu widget’ta hangi listenin görüneceğini seç.";
+
+/* OPH-496: takvim widget'ının galeri metinleri. */
+"Calendar" = "Takvim";
+"This month at a glance — days with tasks or events are highlighted." = "Bu ay bir bakışta — görevi ya da etkinliği olan günler vurgulanır.";
