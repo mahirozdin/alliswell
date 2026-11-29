@@ -23,6 +23,11 @@ const String kWidgetServerSnapshotKey = 'aw_widget_server_snapshot';
 /// reader, Dart and Swift, treats the empty string as no value at all.
 const String kWidgetRemovedValue = '';
 const String kWidgetIosName = 'AllisWellWidget';
+
+/// The iOS calendar widget's kind (OPH-495/496): a second widget in the same
+/// extension, drawn from the same snapshot (its `marks`). Spelled once here
+/// and once as `kAWCalendarWidgetKind` in `ios/Shared/AWWidgetDayPick.swift`.
+const String kWidgetIosCalendarName = 'AllisWellCalendarWidget';
 const String kWidgetAndroidProvider = 'TasksWidgetProvider';
 
 /// The seam over `home_widget`'s static API so the bridge is unit-testable with a
@@ -60,12 +65,20 @@ class HomeWidgetHost implements WidgetHost, WidgetKeyRemover {
   Future<void> remove(String key) =>
       HomeWidget.saveWidgetData<String>(key, kWidgetRemovedValue);
 
+  /// Reloads the list widget, then — on iOS only — the calendar widget
+  /// (OPH-495). Not on Android: a call with only an `iOSName` resolves the
+  /// provider class "pkg.null" there, and Android has no calendar widget.
   @override
-  Future<void> requestUpdate() => HomeWidget.updateWidget(
-    iOSName: kWidgetIosName,
-    androidName: kWidgetAndroidProvider,
-    qualifiedAndroidName: 'com.alliswell.alliswell.$kWidgetAndroidProvider',
-  );
+  Future<void> requestUpdate() async {
+    await HomeWidget.updateWidget(
+      iOSName: kWidgetIosName,
+      androidName: kWidgetAndroidProvider,
+      qualifiedAndroidName: 'com.alliswell.alliswell.$kWidgetAndroidProvider',
+    );
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+      await HomeWidget.updateWidget(iOSName: kWidgetIosCalendarName);
+    }
+  }
 }
 
 /// macOS implementation over the app's own channel (OPH-335).

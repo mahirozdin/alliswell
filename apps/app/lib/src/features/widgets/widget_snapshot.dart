@@ -54,6 +54,13 @@ import 'widget_grouping.dart';
 /// Every top-level field stays and equals `days[0]`, so a v5 extension keeps
 /// rendering. `strings.stale` is what a widget says once its date is past the
 /// last day it holds: the old list is never shown under a new date.
+///
+/// **marks (OPH-495, rev. 2026-11-29):** adds `marks`, the calendar widget's
+/// days of this and next month that hold open work or events
+/// ([WidgetMarks]), and two `strings` (`calendarWeekdays`, `calendarWeek`).
+/// Additive, so the version is unchanged: no reader gates on `v`, and the
+/// absence of the field is self-describing — no `marks` means no marks, and
+/// the calendar draws its grid bare.
 const int kWidgetSnapshotVersion = 6;
 
 /// How many days the snapshot carries (v6): today + 2. A WidgetKit timeline
@@ -299,6 +306,7 @@ class WidgetSnapshot {
     this.lists = const [],
     this.views = const {},
     this.days = const [],
+    this.marks,
     this.compact = false,
   });
 
@@ -341,6 +349,11 @@ class WidgetSnapshot {
   /// level above.
   final List<WidgetDayView> days;
 
+  /// The calendar widget's marked days (OPH-495): the whole list's open tasks
+  /// and events over this and next month. Dates only — no title, no id — so
+  /// "Private widget" leaves it as it is.
+  final WidgetMarks? marks;
+
   /// Draw tighter rows (OPH-337) — `"density": "compact"` in the JSON, absent
   /// for the normal density so an unchanged widget writes unchanged bytes.
   final bool compact;
@@ -362,6 +375,7 @@ class WidgetSnapshot {
         for (final entry in views.entries) entry.key: entry.value.toJson(),
       },
     if (days.isNotEmpty) 'days': [for (final day in days) day.toJson()],
+    if (marks != null) 'marks': marks!.toJson(),
   };
 }
 
@@ -748,12 +762,21 @@ WidgetSnapshot buildWidgetSnapshot(
       'chooseList': 'widget.chooseList'.tr(),
       // v6: what a widget says once its date is past the last day it holds.
       'stale': 'widget.stale'.tr(),
+      // OPH-495: the calendar widget's weekday row, seven labels Monday
+      // first, one space apart — the app's own, because CLDR's Turkish short
+      // Sunday is not the owner's "Pz". And its week label, `{week}` unfilled
+      // (the extension fills the ISO week of the entry's date).
+      'calendarWeekdays': 'widget.calendar.weekdays'.tr(),
+      'calendarWeek': 'widget.calendar.week'.tr(),
     },
     buckets: day0.buckets,
     next: day0.next,
     lists: lists,
     views: day0.views,
     days: days,
+    // OPH-495: the WHOLE list's tasks and events, never a day's or a
+    // project's — the calendar is a glance at Home's grid.
+    marks: widgetMarkedDays(tasks, events: events, now: now),
     compact: compact,
   );
 }
@@ -972,6 +995,17 @@ List<Map<String, Object?>> buildWidgetServerDays(
       }(),
   ];
 }
+
+/// The server's `marks` twin (OPH-495, WIDGETS §3.2): what
+/// `GET /widget/snapshot` answers in `marks` for the same tasks and events —
+/// the snapshot's own [widgetMarkedDays], as JSON. The shared fixture is
+/// written from it, and the API's `buildWidgetServerMarks` is tested against
+/// that file case by case.
+Map<String, Object?> buildWidgetServerMarks(
+  List<Task> tasks, {
+  List<ExternalEvent> events = const [],
+  required DateTime now,
+}) => widgetMarkedDays(tasks, events: events, now: now).toJson();
 
 /// The fetch profile's version (WIDGETS §3.2).
 const int kWidgetFetchProfileVersion = 1;

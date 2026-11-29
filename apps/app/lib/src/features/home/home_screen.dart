@@ -707,6 +707,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ...daysWithTasks(items),
             ...daysWithEvents(events),
           };
+          // OPH-495: the calendar widget's tap asks for today's month.
+          final focusRequest = ref.watch(calendarFocusRequestProvider);
           // The wide panel has room for the month and keeps it (no swap).
           final calendar = MonthCalendar(
             // A day with a meeting is not an empty day.
@@ -714,6 +716,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             selectedDay: selectedDay,
             onDaySelected: (day) =>
                 ref.read(selectedDayProvider.notifier).select(day),
+            focusRequest: focusRequest,
           );
           final phoneCalendar = MonthCalendar(
             key: const Key('home-calendar'),
@@ -726,6 +729,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 : AwCalendarMode.month,
             onModeChanged: (mode) =>
                 ref.read(homeCalendarModeProvider.notifier).set(mode.name),
+            focusRequest: focusRequest,
           );
 
           // OPH-222: the ✨ parse rider — only when AI is configured.

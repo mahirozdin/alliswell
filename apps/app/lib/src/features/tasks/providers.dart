@@ -197,6 +197,22 @@ final selectedDayProvider = NotifierProvider<SelectedDayController, DateTime?>(
   SelectedDayController.new,
 );
 
+/// OPH-495: a one-shot "show today's month" request for Home's calendar. The
+/// calendar widget's tap (`alliswell://calendar`) bumps it; the grid keeps
+/// the month it shows in its own state, so clearing the selection alone left
+/// a grid paged to another month (or moved there by `alliswell://day/…`)
+/// where it was. [MonthCalendar] jumps to now's month and week whenever the
+/// counter changes.
+class CalendarFocusController extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void request() => state = state + 1;
+}
+
+final calendarFocusRequestProvider =
+    NotifierProvider<CalendarFocusController, int>(CalendarFocusController.new);
+
 /// Creates a task where the person's lists will find it: in the workspace on
 /// screen, and — in an organisation's workspaces — ON the person who made it,
 /// so it is their work from the first frame (the owner's rule for a task added

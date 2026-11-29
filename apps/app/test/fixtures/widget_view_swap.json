@@ -17,7 +17,9 @@
       "completeTask": "Tamamla: {title}",
       "upNext": "Sıradaki",
       "chooseList": "Bu widget’ta göster",
-      "stale": "Liste güncel değil · Güncellemek için aç"
+      "stale": "Liste güncel değil · Güncellemek için aç",
+      "calendarWeekdays": "Pt Sa Ça Pe Cu Ct Pz",
+      "calendarWeek": "Hafta {week}"
     },
     "clockFormat": "HH:mm",
     "openToday": 40,
@@ -462,7 +464,14 @@
           }
         ]
       }
-    ]
+    ],
+    "marks": {
+      "from": "2025-11-01",
+      "to": "2025-12-31",
+      "days": [
+        "2025-11-12"
+      ]
+    }
   },
   "server": {
     "v": 1,

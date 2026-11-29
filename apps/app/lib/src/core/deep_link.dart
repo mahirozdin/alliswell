@@ -33,6 +33,15 @@ const String kAwQuickAddLocation = '/home?$kAwAddParam=1';
 /// event rows): `/home?day=2026-10-20`.
 const String kAwDayParam = 'day';
 
+/// The query parameter that asks Home to show its month grid on today's
+/// month (OPH-495, the calendar widget's tap): `/home?calendar=1`.
+const String kAwCalendarParam = 'calendar';
+
+/// Where `alliswell://calendar` lands. Like `?add=1` a one-shot REQUEST: the
+/// router clears the day selection, shows the month grid and leaves plain
+/// Home.
+const String kAwCalendarLocation = '/home?$kAwCalendarParam=1';
+
 /// `yyyy-MM-dd` of a local calendar day — the one spelling a widget event
 /// row's `day` field and `alliswell://day/<day>` share.
 String awDayParam(DateTime day) =>
@@ -98,6 +107,13 @@ String? awRouteForUri(Uri uri) {
       final day = awParseDayParam(segments[1]);
       if (day == null) return null;
       return '/home?$kAwDayParam=${awDayParam(day)}';
+    case 'calendar':
+      // OPH-495: the calendar widget's tap; a navigation, no parameters. No
+      // month either: the widget always shows the current month, and the
+      // grid opens on it once no day is selected.
+      return segments.length == 1 && uri.query.isEmpty
+          ? kAwCalendarLocation
+          : null;
     case 'task':
       if (segments.length != 2 || !_ulid.hasMatch(segments[1])) return null;
       return '/tasks/${segments[1]}';
