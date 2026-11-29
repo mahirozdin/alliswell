@@ -18,3 +18,7 @@
 "Marks an AllisWell task done." = "Marks an AllisWell task done.";
 "List" = "List";
 "Choose which list this widget shows." = "Choose which list this widget shows.";
+
+/* OPH-496: the calendar widget's gallery words. */
+"Calendar" = "Calendar";
+"This month at a glance — days with tasks or events are highlighted." = "This month at a glance — days with tasks or events are highlighted.";

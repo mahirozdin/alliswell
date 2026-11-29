@@ -458,7 +458,8 @@ func awSnapshotFromServer(
     generatedAt: local.generatedAt.isEmpty ? (view.generatedAt ?? "") : local.generatedAt,
     locale: local.locale, date: day0.header ?? local.date, strings: strings,
     openToday: day0.openToday, clockFormat: local.clockFormat, buckets: day0.buckets ?? [],
-    next: day0.next, lists: local.lists, views: day0.views, density: local.density, days: days)
+    next: day0.next, lists: local.lists, views: day0.views, density: local.density, days: days,
+    marks: view.marks ?? local.marks)
 }
 
 /// The formatters and words one conversion uses.

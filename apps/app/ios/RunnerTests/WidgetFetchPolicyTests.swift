@@ -629,6 +629,61 @@ final class WidgetFetcherTests: XCTestCase {
     XCTAssertTrue(local.buckets.first?.items.first?.canCompleteInPlace ?? false)
   }
 
+  /// OPH-495: the calendar's month marks ride the snapshot as an optional
+  /// field. An older snapshot decodes without them; the server's marks win
+  /// when it sends them, the app's are kept when it does not, and every way
+  /// an entry narrows the snapshot (a day, a stale day, a project) keeps them.
+  func testMarksAreOptionalAndFollowTheDrawnSnapshot() throws {
+    let localMarks = AWMarks(from: "2025-11-01", to: "2025-12-31", days: ["2025-11-12"])
+    let serverMarks = AWMarks(
+      from: "2025-11-01", to: "2025-12-31", days: ["2025-11-11", "2025-11-12"])
+    let plain = try JSONDecoder().decode(AWSnapshot.self, from: Data(localJSON.utf8))
+    XCTAssertNil(plain.marks, "no `marks` key: an older app")
+    let marked = try JSONDecoder().decode(
+      AWSnapshot.self,
+      from: Data(
+        localJSON.replacingOccurrences(
+          of: #""v":6,"#,
+          with: #""v":6,"marks":{"from":"2025-11-01","to":"2025-12-31","days":["2025-11-12"]},"#
+        ).utf8))
+    XCTAssertEqual(marked.marks, localMarks)
+
+    let profile = try XCTUnwrap(
+      AWWidgetFetchProfile.decode(profileJSON(localWrittenAtMs: startMs - 600_000)))
+    let timeZone = TimeZone(identifier: zone)!
+    func view(_ body: [String: Any]) throws -> AWServerSnapshot {
+      try XCTUnwrap(
+        awServerView(
+          AWServerEnvelope(fetchedAtMs: startMs, etag: "\"m\"", query: "q", body: body),
+          pendingCompletionTaskIds: [], today: nil))
+    }
+    // An older server sends no marks: the app's own are drawn.
+    let old = try view(serverBody())
+    XCTAssertNil(old.marks)
+    XCTAssertEqual(
+      awSnapshotFromServer(old, local: marked, profile: profile, timeZone: timeZone).marks,
+      localMarks)
+    XCTAssertNil(
+      awSnapshotFromServer(old, local: plain, profile: profile, timeZone: timeZone).marks)
+    // The server's twin sends them: they belong to the view that is drawn.
+    var body = serverBody()
+    let marksJSON: [String: Any] = [
+      "from": "2025-11-01", "to": "2025-12-31", "days": ["2025-11-11", "2025-11-12"],
+    ]
+    body["marks"] = marksJSON
+    let twin = try view(body)
+    XCTAssertEqual(twin.marks, serverMarks)
+    let drawn = awSnapshotFromServer(twin, local: marked, profile: profile, timeZone: timeZone)
+    XCTAssertEqual(drawn.marks, serverMarks)
+
+    // Every narrowing keeps them.
+    let day = try XCTUnwrap(drawn.days?.first)
+    XCTAssertEqual(drawn.forDay(day).marks, serverMarks)
+    XCTAssertEqual(drawn.staleDay().marks, serverMarks)
+    XCTAssertEqual(drawn.forDay(day).selecting("p1").snapshot.marks, serverMarks)
+    XCTAssertEqual(marked.selecting(nil).snapshot.marks, localMarks)
+  }
+
   /// The app completes L and writes its snapshot and an unsent outbox entry
   /// while the request is out: the choice keeps the app's snapshot, and the
   /// one it draws is the new one, with L done — not the one read before the
