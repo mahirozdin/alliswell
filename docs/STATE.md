@@ -15,7 +15,7 @@
 
 |                          |                                                                                              |
 | ------------------------ | -------------------------------------------------------------------------------------------- |
-| Current phase            | **v1.22.1 son sürüm (2026-11-18).** Epic 36–37 tamam; widget turu dalda. |
+| Current phase            | **v1.23.0 son sürüm (2026-11-29).** Epic 36–37 tamam; widget turu. |
 | Current epic             | **Epic 36 follow-up** (OPH-468…479), sonra Epic 37 follow-up (OPH-483…485) ve follow-up 2 |
 | ➡️ **Next task**         | **OPH-468** — A revoked session's cleanup finishes before any replacement session is exposed |
 | Last completed           | Widget turu (OPH-495…497, DESIGN §8 W5/W6/W10): iPhone Takvim widget'ı; listede halka proje rengi, + ve sayı yok. Sapma: koyu temada bugün rakamı beyaz değil #04234E (beyaz 2.86:1). |
