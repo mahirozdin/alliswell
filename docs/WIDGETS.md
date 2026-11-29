@@ -26,7 +26,8 @@
 | iOS widget — SwiftUI + timeline | ✅ **shipping.** The Xcode target exists (`AllisWellWidgetExtension` in `Runner.xcodeproj`) and the `.appex` is embedded by the Runner build; verified rendering on an iPhone 17 Pro Max Home Screen 2026-08-10 (OPH-131, OPH-253) |
 | Header clock (date · clock · count) | ✅ **done + measured** (OPH-253). Android `TextClock`, free. iOS bakes minute entries against a byte budget — ~115 min / ≈13 reloads a day on a full list, and the clock **hides rather than lie** when a reload is deferred. Numbers and the traps in [DESIGN §31](DESIGN.md) |
 | In-widget complete (App Intents) | ✅ **iOS ships it (round 15, OPH-233):** a widget-process `AWWidgetCompleteIntent` stamps the shared snapshot + queues the completion — see §4's warning about LiveActivityIntent. ✅ **Android since OPH-341** — OPH-188 wired it (a row's circle is a broadcast, `ACTION_ROW` → `complete`, that runs the Dart callback without launching the app), but the receiver that broadcast is addressed to was never declared, so until OPH-341 the tap reached nothing (§4) |
-| Quick-add "+" | ✅ **both platforms (OPH-333):** `alliswell://add` opens the app ON the Home create sheet — a deep link, not an intent (a widget cannot take a title). iOS: closes the date header on large/extraLarge, a narrow trailing column on medium; Android: closes the header. The router turns the link into a one-shot request Home consumes — see `core/deep_link.dart` |
+| Quick-add "+" | ⛔ **removed from the widget (OPH-497, owner 2026-11-29; DESIGN §8 W6):** the header and medium's trailing column lost it so the rows get the width. `alliswell://add` (OPH-333) stays in the URL table — the launcher shortcut and old widgets still open the create sheet with it |
+| Calendar widget "Takvim" | ✅ **iOS, iPhone `systemMedium`, iOS 17+ (OPH-495/496; DESIGN §8 W10):** this month, Monday first, weekend in red, today in a primary disc, a soft disc on every day of this month the snapshot's `marks` name (§3.1). Tap → `alliswell://calendar` (§4). No Android this round. Its own kind `AllisWellCalendarWidget`, the list widget's snapshot turn |
 | macOS widget | 🟡 **code complete, one account step away (OPH-335):** the SwiftUI source is shared with iOS (macOS 14+); the app ↔ widget bridge is live in the app (`AWMacWidgetBridge` — `home_widget` has no macOS side, so the app answers `alliswell/widget` itself and drains the widget's taps); the target is added by `macos/scripts/add_widget_extension.rb`, verified on a copy, and waits for the account holder to sign the extension's own bundle id — `macos/AllisWellWidgetMac/SETUP.md` |
 | Per-widget list | ✅ **both platforms, built (OPH-336):** each placed widget shows the whole list (the default — unconfigured widgets are unchanged) or one project. The app writes every list into the snapshot (`lists` + `views`, §3.1) and the filter is Dart's (`filterTasksForWidgetList`); native code only picks an id. iOS 17+/macOS 14+: `AppIntentConfiguration` (`AWWidgetConfigIntent`, a searchable project list); iOS 16 keeps the unconfigurable widget under the same kind. Android: `TasksWidgetConfigureActivity`, `configuration_optional` on 12+ (long-press → reconfigure) |
 | Lock screen (iOS 16+) | ✅ **built (OPH-336):** `accessoryRectangular` — the next task (`next` in the snapshot: overdue first, dateless last) with its bucket and time in words; `accessoryCircular` — today's open count, a tick at zero. They follow the widget's list setting. iOS only — the families do not exist on macOS |
@@ -289,6 +290,30 @@ widget showed yesterday's Today under today's date until the app ran.
 - **Size:** `kWidgetSnapshotMaxBytes` = 384 KiB, from a measured 282 425 bytes (300 tasks, 20
   projects, long Turkish titles), locked by a test. The iOS archive budget counts one day's rows.
 
+**Rev. 2026-11-29 (OPH-495): `marks` — the calendar widget's days. Additive; `v` stays 6** (no
+reader gates on `v`, and the field's absence says it all: no `marks` → the grid draws bare).
+
+```jsonc
+  "strings": { …, "calendarWeekdays": "Pt Sa Ça Pe Cu Ct Pz", "calendarWeek": "Hafta {week}" },
+  "marks": { "from": "2026-11-01", "to": "2026-12-31", "days": ["2026-11-03", "2026-11-09"] }
+```
+
+- **The rule is Home's calendar dots, imported** (`widgetMarkedDays` → `daysWithTasks` ∪
+  `daysWithEvents`): an open task marks its due day and its "when" day (overdue ones too); an
+  event marks every local day it touches, its end exclusive; completed and dateless tasks mark
+  nothing. **Whole list only** — never a project view or a day view.
+- **Window:** the 1st of the current local month to the last day of the NEXT month, so the 1st
+  is not blank until the app runs. Native code draws a key only inside `from…to`
+  (`awIsMarked`): an old snapshot draws no marks, never last month's.
+- **Dates only** — no id, no title — so "Private widget" leaves `marks` unchanged.
+- `calendarWeekdays`: seven labels, Monday first, one space apart (the app's words: CLDR's
+  Turkish short Sunday is "Pa", the owner's "Pz"); without it the OS's shortest names.
+  `calendarWeek`: `{week}` filled by the extension with the ISO week of the entry's date;
+  without it no week label. The month name and the year are the OS's, from the entry's date.
+- **Known gap, accepted:** a completion from the list widget's circle (`awMarkSnapshotDone`)
+  does not touch `marks` — native code must not recompute them (W9) — so the calendar keeps
+  that task's day marked until the app or the server's view writes the snapshot again.
+
 - **N per bucket is per-size** (§5): medium shows few, large ~8–10, extraLarge
   more. Truncation is honest — show a "+N more" affordance, never silently drop
   (the "no silent caps" ethos).
@@ -471,6 +496,12 @@ No `locale` and no `list`: the server sends no words, and every project view is 
   completed today and not due before today; `mine` = assigned to the user, or created by them
   with nobody assigned), and
   `expected.days` is `buildWidgetServerDays` over it.
+- **`marks` (OPH-495)** — `{from, to, days}` as in §3.1, the server's twin of `widgetMarkedDays`
+  (`buildWidgetServerMarks` in `widget-grouping.js`), locked case by case to the fixture's
+  `expected.marks` (`buildWidgetServerMarks` in Dart). `tz` decides the local days. To find them
+  the events query is widened to the 1st of this month (a past event this month is a mark; the
+  days' grouping still drops it) and to the end of next month; tasks need no wider query. The
+  ETag covers `marks`. Events still only when `workspaceIds` has one id and `mine=0`.
 - **Order within a bucket:** by instant (a task's `dueAt`, an event's start; an all-day event or
   one already running sits at its day's first minute), finished tasks last, dateless tasks by
   `sortOrder`; a task and an event at the same instant: the event first; any other tie keeps the
@@ -591,8 +622,16 @@ Future<void> widgetCallback(Uri? uri) async {
 }
 ```
 
-Adding is not here: a widget cannot take a title, so the "+" is a deep link that
-opens the create sheet (`alliswell://add`, OPH-333).
+Adding is not here: a widget cannot take a title, so the "+" was a deep link that
+opens the create sheet (`alliswell://add`, OPH-333; the widget's "+" was removed in OPH-497,
+the link stays).
+
+**`alliswell://calendar` (OPH-495)** — the calendar widget's tap. `awRouteForUri` maps it to
+`/home?calendar=1` (no parameters accepted); the router, as for `?day=`, turns it into a one-shot
+request: the day selection is cleared, the calendar is shown as the **month** grid (persisted
+prefs, so a phone does not open on the week strip), and `calendarFocusRequestProvider` is bumped
+so a grid already mounted on another month (paged, or moved by `alliswell://day/…`) jumps to
+today's month and week. Then plain `/home`. A cold start replays it after the session.
 
 - iOS: no `HomeWidgetBackgroundWorker`. The circle's `AWWidgetCompleteIntent` runs in
   the widget process and queues into `AWAlarmActionQueue`; the app drains it (the
@@ -643,8 +682,9 @@ As built (`awRowBudget` in Swift; Android's list scrolls at every size):
 
 | Size | Date header | List | Actions |
 | --- | --- | --- | --- |
-| **4×2 medium** | none — the rows need the height | up to 4 rows with bucket labels + counts (3 when the widget is set to a project: its name takes a line), only as many as fit whole in the card's height (`awFitBuckets`, OPH-451; about 3 on a 6.3" iPhone); the rest go to "+N" | "+" in a narrow trailing column; per-row complete |
-| **4×4 large** | full: day number · weekday · month, the clock, today's open count, "+" | ~10 rows (11 compact) with labels + counts + "+N" | "+" closes the header; per-row complete |
+| **4×2 medium** | none — the rows need the height | up to 4 rows with bucket labels + counts (3 when the widget is set to a project: its name takes a line), only as many as fit whole in the card's height (`awFitBuckets`, OPH-451; about 3 on a 6.3" iPhone); the rest go to "+N" | per-row complete (no "+" since OPH-497) |
+| **4×4 large** | day number and clock at one size, weekday over month (OPH-497; no count, no "+") | ~10 rows (11 compact) with labels + counts + "+N" | per-row complete |
+| **4×2 calendar (iPhone)** | month + year, ISO week | this month's 6-week grid with `marks` | tap opens Home's month grid |
 | **extraLarge (iPad/Mac) · tall Android** | full | ~18 rows (19 compact); Android scrolls | same |
 | **Lock screen (iOS)** | — | rectangle: the next task · circle: today's open count | tap opens the task / the app |
 

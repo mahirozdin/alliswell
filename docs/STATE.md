@@ -9,16 +9,16 @@
 > [CHANGELOG](../CHANGELOG.md). The full text as it stood before the 2026-09-26 cleanup:
 > `git show 85b6c1b:docs/STATE.md`.
 
-**Last updated:** 2026-11-18 — not eşitleme düzeltmesi (OPH-486…494, ADR-0072).
+**Last updated:** 2026-11-29 — widget turu (OPH-495…497).
 
 ## Snapshot
 
 |                          |                                                                                              |
 | ------------------------ | -------------------------------------------------------------------------------------------- |
-| Current phase            | **v1.22.1 son sürüm (2026-11-18).** Epic 36–37 tamam; not eşitleme (ADR-0072), AI bağlamı. |
+| Current phase            | **v1.22.1 son sürüm (2026-11-18).** Epic 36–37 tamam; widget turu dalda. |
 | Current epic             | **Epic 36 follow-up** (OPH-468…479), sonra Epic 37 follow-up (OPH-483…485) ve follow-up 2 |
 | ➡️ **Next task**         | **OPH-468** — A revoked session's cleanup finishes before any replacement session is exposed |
-| Last completed           | Not eşitleme: sahte çakışma ve kayıp metin düzeltildi, sürümlerde cihaz + saat (OPH-486…494, ADR-0072); ayrıntı CHANGELOG'da. |
+| Last completed           | Widget turu (OPH-495…497, DESIGN §8 W5/W6/W10): iPhone Takvim widget'ı; listede halka proje rengi, + ve sayı yok. Sapma: koyu temada bugün rakamı beyaz değil #04234E (beyaz 2.86:1). |
 
 ## Kullanıcıdan bekleyen (sahibin adımları)
 
