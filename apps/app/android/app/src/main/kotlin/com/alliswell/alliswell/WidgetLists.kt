@@ -96,3 +96,48 @@ fun parseWidgetColor(hex: String?): Int? {
     null
   }
 }
+
+/**
+ * OPH-497 — a project-colored completion ring is a non-text boundary, so it
+ * must clear 3:1 against the widget background (W2). A user color that does
+ * not (yellow on white, near-black on navy) keeps its ring and gains a neutral
+ * inner ring in the secondary ink, which clears 4.5:1 in both themes.
+ */
+const val WIDGET_RING_MIN_CONTRAST = 3.0
+
+/** WCAG 2.x relative luminance of an sRGB color int (alpha ignored). */
+fun widgetRelativeLuminance(color: Int): Double {
+  fun channel(value: Int): Double {
+    val s = value / 255.0
+    return if (s <= 0.03928) s / 12.92 else Math.pow((s + 0.055) / 1.055, 2.4)
+  }
+  return 0.2126 * channel(Color.red(color)) +
+    0.7152 * channel(Color.green(color)) +
+    0.0722 * channel(Color.blue(color))
+}
+
+/** WCAG contrast ratio of two colors, 1.0 to 21.0. */
+fun widgetContrastRatio(a: Int, b: Int): Double {
+  val la = widgetRelativeLuminance(a)
+  val lb = widgetRelativeLuminance(b)
+  return (maxOf(la, lb) + 0.05) / (minOf(la, lb) + 0.05)
+}
+
+/** True when [color] is too close to [background] to stand as a ring alone. */
+fun widgetRingNeedsInner(color: Int, background: Int): Boolean =
+  widgetContrastRatio(color, background) < WIDGET_RING_MIN_CONTRAST
+
+/**
+ * Review fix (OPH-497): the user's color is a fixed int, but the launcher can
+ * switch between light and dark without rebinding the list, so the inner ring
+ * is decided against both themes' backgrounds — failing either shows it.
+ */
+fun widgetRingNeedsInnerInEitherTheme(color: Int, backgrounds: Pair<Int, Int>): Boolean =
+  widgetRingNeedsInner(color, backgrounds.first) || widgetRingNeedsInner(color, backgrounds.second)
+
+/**
+ * The complete circle's spoken label: the app's pattern with `{title}`
+ * replaced, else the bare title — the same rule as iOS's awCompleteLabel.
+ */
+fun widgetCompleteLabel(title: String, pattern: String?): String =
+  if (pattern != null && pattern.contains("{title}")) pattern.replace("{title}", title) else title

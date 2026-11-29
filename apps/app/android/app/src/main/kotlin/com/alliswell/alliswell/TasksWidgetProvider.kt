@@ -94,9 +94,6 @@ class TasksWidgetProvider : HomeWidgetProvider() {
       if (raw != null) {
         try {
           val snap = JSONObject(raw)
-          // OPH-336: the part of the snapshot this widget's list is — the top
-          // level for the whole list, a project's `views` entry otherwise.
-          val shown = selectWidgetView(snap, listId)
           val date = snap.getJSONObject("date")
           views.setTextViewText(R.id.aw_day, date.optString("day"))
           views.setTextViewText(R.id.aw_weekday, date.optString("weekday"))
@@ -105,10 +102,6 @@ class TasksWidgetProvider : HomeWidgetProvider() {
           // Localized empty state (shown by setEmptyView when the list is empty).
           val empty = snap.optJSONObject("strings")?.optString("allCaughtUp")
           if (!empty.isNullOrEmpty()) views.setTextViewText(R.id.aw_empty, empty)
-          // OPH-333: the "+" is read aloud in the app's language, not the
-          // device's — the same source every other widget string comes from.
-          val addLabel = snap.optJSONObject("strings")?.optString("addTask")
-          if (!addLabel.isNullOrEmpty()) views.setContentDescription(R.id.aw_add, addLabel)
           // OPH-253 (v3): the header clock's pattern. TextClock ticks on its own
           // — it needs no data from us — but it would otherwise pick 12h vs 24h
           // from the DEVICE, and which clock the user reads is a product rule
@@ -121,24 +114,9 @@ class TasksWidgetProvider : HomeWidgetProvider() {
             views.setCharSequence(R.id.aw_clock, "setFormat12Hour", clockFormat)
             views.setCharSequence(R.id.aw_clock, "setFormat24Hour", clockFormat)
           }
-          // OPH-187 #4B: today's open count. `optInt` returns 0 for a v1
-          // snapshot that has no such field — which is also the "hide it"
-          // value, so an older app degrades to exactly the old header.
-          // OPH-336: the count of the list this widget shows, in its own
-          // words — `strings.openToday` spells the WHOLE list's number.
-          val openToday = shown.optInt("openToday", 0)
-          val openLabel = shown.optString("openTodayLabel").ifEmpty {
-            snap.optJSONObject("strings")?.optString("openToday").orEmpty()
-          }
-          if (openToday > 0) {
-            views.setTextViewText(
-              R.id.aw_open_today,
-              if (openLabel.isNullOrEmpty()) openToday.toString() else openLabel,
-            )
-            views.setViewVisibility(R.id.aw_open_today, View.VISIBLE)
-          } else {
-            views.setViewVisibility(R.id.aw_open_today, View.GONE)
-          }
+          // OPH-497: the header no longer draws the open-today count (owner,
+          // round 2026-11-29). The snapshot still carries `openToday`; this
+          // widget just does not show it.
           // OPH-336: a widget set to one project names it, in its color —
           // two widgets set to two projects must be told apart at a glance.
           // The whole list draws no title, exactly as before.
@@ -178,17 +156,8 @@ class TasksWidgetProvider : HomeWidgetProvider() {
         Uri.parse("alliswell://open"),
       )
       views.setOnClickPendingIntent(R.id.aw_header, open)
-      // OPH-333: the "+" opens the app ON the create sheet. A launch, not a
-      // broadcast — adding needs a title only the person can type. Distinct
-      // from `open` by its data URI, which is what keeps the two PendingIntents
-      // (same request code 0 inside HomeWidgetLaunchIntent) from overwriting
-      // each other.
-      val add = HomeWidgetLaunchIntent.getActivity(
-        context,
-        MainActivity::class.java,
-        Uri.parse("alliswell://add"),
-      )
-      views.setOnClickPendingIntent(R.id.aw_add, add)
+      // OPH-497: the header's "+" (alliswell://add) is gone; the app's own
+      // create button and the launcher shortcut still open the create sheet.
       // OPH-188: rows go through a BROADCAST template so a tap can either open
       // that task or complete it without launching anything. Which one is
       // decided by the fill-in extras the factory attaches per row.

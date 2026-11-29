@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OPH-497 review fix: the completion ring of a task without a project color,
+     stroked in @color/aw_widget_success so the launcher resolves it for its own
+     night mode (a tint int resolved in the service went stale after a
+     light/dark switch). widget_check_ring is the tinted one for project colors. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <solid android:color="@android:color/transparent" />
+    <stroke
+        android:width="2dp"
+        android:color="@color/aw_widget_success" />
+</shape>

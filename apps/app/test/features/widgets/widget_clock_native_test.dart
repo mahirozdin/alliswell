@@ -9,9 +9,10 @@ import 'ios_widget_swift.dart';
 /// Round 17 (OPH-253) — the header clock is DRAWN in Swift and in an Android
 /// layout, and no Dart test can exercise either.
 ///
-/// `widget_clock_test.dart` owns the rules. This owns the claim that the native
+/// `widget_clock_test.dart` owns the rules. This owns the claim that the iOS
 /// files still obey them: the same staleness threshold, the same horizon, the
-/// trailing column, the tabular digits. It is the `web_shell_test.dart` pattern
+/// tabular digits. The Android header's pins live in
+/// `widget_android_native_test.dart` since OPH-497. It is the `web_shell_test.dart` pattern
 /// from round 16 — guard the rule in the file you cannot run, so that deleting
 /// the rule breaks a test instead of breaking a widget nobody photographs for
 /// another three months.
@@ -26,12 +27,6 @@ void main() {
   ).readAsStringSync();
   final macWidgetScript = File(
     'macos/scripts/add_widget_extension.rb',
-  ).readAsStringSync();
-  final layout = File(
-    'android/app/src/main/res/layout/tasks_widget.xml',
-  ).readAsStringSync();
-  final provider = File(
-    'android/app/src/main/kotlin/com/alliswell/alliswell/TasksWidgetProvider.kt',
   ).readAsStringSync();
 
   group('iOS mirrors the Dart rule (C3, C4)', () {
@@ -200,15 +195,26 @@ void main() {
       );
     });
 
-    test('the right column is trailing-aligned and tabular', () {
+    test('the clock is tabular, and the header carries no "+"', () {
+      // OPH-497 (owner revision): the open count and the "+" left the header,
+      // so the clock stands alone against the trailing edge — no two-line
+      // column to align any more. Its digits stay tabular (C2).
+      final header = swift.substring(
+        swift.indexOf('struct AWDateHeader'),
+        swift.indexOf('struct AWTaskRowView'),
+      );
+      final clock = header.substring(header.indexOf('Text(clock)'));
+      expect(
+        clock.substring(0, clock.indexOf('}')),
+        contains('.monospacedDigit()'),
+        reason: 'without tabular figures the header jitters every minute (C2)',
+      );
+      expect(swift, isNot(contains('struct AWAddLink')));
       expect(
         swift,
-        contains('VStack(alignment: .trailing, spacing: 0)'),
-        reason:
-            'two lines of different widths under a Spacer default to leading, '
-            'which leaves the shorter one hanging in mid-air (§31 C1)',
+        isNot(contains('alliswell://add')),
+        reason: 'the owner removed the widget\'s "+" (OPH-497)',
       );
-      expect(swift, contains('.monospacedDigit()'));
     });
 
     test(
@@ -226,46 +232,5 @@ void main() {
         );
       },
     );
-  });
-
-  group('Android draws the same header (C1, C2, C5)', () {
-    test('the layout carries a TextClock, not a TextView we update', () {
-      // TextClock is a @RemoteView and ticks inside the launcher's host for
-      // free. A TextView would need a refresh per minute, which is the one
-      // thing C4 forbids.
-      expect(layout, contains('<TextClock'));
-      expect(layout, contains('android:id="@+id/aw_clock"'));
-    });
-
-    test('the clock is bold, in the header ink, with tabular digits', () {
-      final clock = layout.substring(
-        layout.indexOf('<TextClock'),
-        layout.indexOf('/>', layout.indexOf('<TextClock')),
-      );
-      expect(clock, contains('android:textStyle="bold"'));
-      expect(clock, contains('@color/aw_widget_text'));
-      expect(
-        clock,
-        contains('android:fontFeatureSettings="tnum"'),
-        reason: 'without tabular figures the header jitters every minute (C2)',
-      );
-    });
-
-    test('the right column stacks and hugs the trailing edge', () {
-      expect(layout, contains('android:gravity="end"'));
-      // C5: the count still hides at zero, and the header's own
-      // center_vertical then centres the clock. Both must survive.
-      expect(layout, contains('android:id="@+id/aw_open_today"'));
-      expect(layout, contains('android:visibility="gone"'));
-      expect(layout, contains('android:gravity="center_vertical"'));
-    });
-
-    test('the provider pushes the app\'s pattern into BOTH clock slots', () {
-      // TextClock picks 12h or 24h from the device; setting both to the same
-      // resolved pattern is what stops the device toggle overruling the app.
-      expect(provider, contains('"setFormat12Hour"'));
-      expect(provider, contains('"setFormat24Hour"'));
-      expect(provider, contains('clockFormat'));
-    });
   });
 }

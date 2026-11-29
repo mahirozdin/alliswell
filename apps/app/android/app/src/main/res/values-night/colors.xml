@@ -6,4 +6,5 @@
     <color name="aw_widget_secondary">#FFAAB6D6</color>
     <color name="aw_widget_overdue">#FFFF5147</color>
     <color name="aw_widget_accent">#FF3E9BFF</color>
+    <color name="aw_widget_success">#FF30D158</color>
 </resources>

@@ -8,7 +8,10 @@
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:background="@drawable/tasks_widget_bg"
-    android:padding="12dp">
+    android:paddingStart="8dp"
+    android:paddingTop="8dp"
+    android:paddingEnd="8dp"
+    android:paddingBottom="10dp">
 
     <LinearLayout
         android:id="@+id/aw_header"
@@ -23,38 +26,64 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:textColor="@color/aw_widget_text"
-            android:textSize="30sp"
+            android:textSize="40sp"
             android:textStyle="bold"
+            android:includeFontPadding="false"
             tools:ignore="HardcodedText"
             android:text="•" />
 
+        <!-- Review fix (OPH-497): the date stack and the clock both measure
+             at their natural width and share any shortfall by weight
+             (LinearLayout spreads a NEGATIVE remainder by weight too), so on a
+             narrow widget, a 12-hour pattern or a large font scale the clock
+             autosizes down (40 to 20sp, like iOS's minimumScaleFactor) and the
+             weekday/month scale and then ellipsize on one line each, instead
+             of the fixed 40sp clock clipping and the stack wrapping onto extra
+             lines. Autosize is API 26+; on 24/25 the attributes are ignored
+             and the one-line ellipsis still holds. -->
         <LinearLayout
-            android:layout_width="0dp"
+            android:layout_width="wrap_content"
             android:layout_weight="1"
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
             android:orientation="vertical">
 
+            <!-- iOS draws the weekday .semibold; sans-serif-medium is the
+                 closest weight RemoteViews can name (W6 parity). -->
             <TextView
                 android:id="@+id/aw_weekday"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:textColor="@color/aw_widget_text"
-                android:textSize="14sp"
-                android:textStyle="bold" />
+                android:textSize="18sp"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:autoSizeTextType="uniform"
+                android:autoSizeMinTextSize="13sp"
+                android:autoSizeMaxTextSize="18sp"
+                android:includeFontPadding="false"
+                tools:targetApi="26" />
 
             <TextView
                 android:id="@+id/aw_month"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:textColor="@color/aw_widget_secondary"
-                android:textSize="12sp" />
+                android:textSize="18sp"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:autoSizeTextType="uniform"
+                android:autoSizeMinTextSize="13sp"
+                android:autoSizeMaxTextSize="18sp"
+                android:includeFontPadding="false"
+                tools:targetApi="26" />
         </LinearLayout>
 
-        <!-- OPH-253 (round 17 #4): the header's right column is two stacked
-             lines — the system clock on top, today's open count under it, both
-             hard against the trailing edge (gravity="end"; two lines of
-             different widths left-aligned read as a typo).
+        <!-- OPH-253 / OPH-497: the system clock, hard against the trailing
+             edge and as big as the day number. The open-today count under it
+             and the "+" beside it are gone (owner, round 2026-11-29): the
+             header is the date and the time, and the rows get the width.
 
              TextClock is a @RemoteView: inside the launcher's host view it
              registers its own time receivers and ticks for free. That is the
@@ -63,52 +92,25 @@
              (DESIGN §31 C4). The formats below are only defaults for the widget
              picker's preview — TasksWidgetProvider overwrites both with the
              pattern the app chose (C2). -->
-        <LinearLayout
+        <TextClock
+            android:id="@+id/aw_clock"
             android:layout_width="wrap_content"
+            android:layout_weight="1"
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
-            android:orientation="vertical"
-            android:gravity="end">
-
-            <TextClock
-                android:id="@+id/aw_clock"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textColor="@color/aw_widget_text"
-                android:textSize="18sp"
-                android:textStyle="bold"
-                android:fontFeatureSettings="tnum"
-                android:format12Hour="h:mm a"
-                android:format24Hour="HH:mm" />
-
-            <!-- OPH-187 #4B: today's open count (overdue + due today). Text and
-                 number both come pre-localized from the app snapshot; GONE at
-                 zero — and when it goes, aw_header's center_vertical gravity
-                 puts the clock on the vertical centre by itself (C5). -->
-            <TextView
-                android:id="@+id/aw_open_today"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textColor="@color/aw_widget_secondary"
-                android:textSize="12sp"
-                android:textStyle="bold"
-                android:visibility="gone" />
-        </LinearLayout>
-
-        <!-- OPH-333: the "+" opens the app ON the create sheet
-             (alliswell://add). A deep link, never a background write: adding
-             needs a title, and a widget cannot take text. 44dp hit target
-             (rule 11); the label is set at runtime from the app's own i18n
-             (snapshot `strings.addTask`), and the whole header — this button
-             with it — is GONE until a snapshot exists. -->
-        <ImageView
-            android:id="@+id/aw_add"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:layout_marginStart="4dp"
-            android:padding="10dp"
-            android:src="@drawable/ic_widget_add"
-            tools:ignore="ContentDescription" />
+            android:gravity="end"
+            android:textColor="@color/aw_widget_text"
+            android:textSize="40sp"
+            android:textStyle="bold"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:autoSizeTextType="uniform"
+            android:autoSizeMinTextSize="20sp"
+            android:autoSizeMaxTextSize="40sp"
+            android:fontFeatureSettings="tnum"
+            android:format12Hour="h:mm a"
+            android:format24Hour="HH:mm"
+            tools:targetApi="26" />
     </LinearLayout>
 
     <!-- OPH-336: the project a widget is set to, named above its rows in the
