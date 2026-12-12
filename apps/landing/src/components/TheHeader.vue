@@ -71,7 +71,7 @@ defineProps({
 
         <ThemeToggle />
 
-        <a class="aw-btn aw-btn--sm hdr__cta" :href="cta.href">{{ cta.label }}</a>
+        <a class="aw-btn aw-btn--sm hdr__cta" :href="cta.href" :data-cta="cta.marker">{{ cta.label }}</a>
 
         <button
           class="aw-icon-btn hdr__burger"

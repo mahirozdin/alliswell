@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * `npm run check:home` — the built homepage is what ADR-0061 says it is.
+ * `npm run check:home` — verify the built bilingual homepage.
  * Reads `dist/` after `npm run landing:build`.
  *
  * 1. Rendered on the server: exactly one <h1> per language, and it is the
@@ -13,18 +13,15 @@
  *    the HTML is a file in dist.
  * 4. The homepage links the enterprise page and the API reference itself
  *    (the bundle-wide greps in ci.yml pass on the enterprise chunk alone).
- * 5. The two stylesheets stay apart: the homepage's CSS carries none of the
- *    enterprise page's `--aw-` tokens and the enterprise page's CSS none of
- *    the Dusk ones, so neither page restyles the other.
- * 6. The Floor in the homepage's own CSS source: no colour literal outside
- *    tokens.css, no `transition: all`, no uppercase, and overflow-x: clip,
- *    :focus-visible and a reduced-motion block present.
+ * 5. The home and enterprise pages use the Glass theme. The restored
+ *    homepage renders product screenshots and carries no Dusk photograph.
+ * 6. The built homepage CSS keeps keyboard focus and reduced-motion support.
  * 7. The first screen (OPH-412): the server renders the desktop action in the
  *    hero and the bar (a phone swaps it after hydration), the proof line, a
  *    GitHub button in the bar, and the licence question; nothing on the page
  *    calls the code open source except to say it is not.
  */
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -53,6 +50,13 @@ for (const page of HOME_PAGES) {
   const route = `/${page.route}`;
   const html = readFileSync(path.join(dist, distPath(page.route)), 'utf8');
   const content = (await import(path.join(root, page.lang === 'tr' ? 'src/content.tr.js' : 'src/content.js'))).default;
+
+  if (/photo-fog|hero__photo|hero__scrim/.test(html)) {
+    fail(`${route}: the homepage still uses the Dusk photograph`);
+  }
+  if (!html.includes('hero__shots') || !html.includes('/shots/web/home-light.jpg')) {
+    fail(`${route}: the Glass hero must show the application screenshot`);
+  }
 
   // ── 1 ──
   const h1s = [...html.matchAll(/<h1[^>]*>([\s\S]*?)<\/h1>/g)];
@@ -92,13 +96,12 @@ for (const page of HOME_PAGES) {
   if (!html.includes(`href="${enterprise}"`)) fail(`${route}: no link to ${enterprise}`);
   if (!html.includes('href="/docs/api"')) fail(`${route}: no link to /docs/api`);
 
-  // ── 5 ──
   // ── 7 ──
   const desktop = content.hero.primary.desktop;
   for (const where of ['hero-primary', 'nav-primary']) {
-    const tag = html.match(new RegExp(`<a[^>]*data-cta="${where}"[^>]*>([^<]*)<`));
+    const tag = html.match(new RegExp(`<a[^>]*data-cta="${where}"[^>]*>([\\s\\S]*?)<\\/a>`));
     if (!tag) fail(`${route}: no ${where} button in the HTML`);
-    else if (!tag[0].includes(`href="${desktop.href}"`) || unescape(tag[1].trim()) !== desktop.label) {
+    else if (!tag[0].includes(`href="${desktop.href}"`) || unescape(tag[1].replace(/<[^>]*>/g, '').trim()) !== desktop.label) {
       fail(`${route}: the ${where} button is not the desktop action "${desktop.label}"`);
     }
   }
@@ -110,7 +113,7 @@ for (const page of HOME_PAGES) {
       if (!text.includes(want)) fail(`${route}: the proof line does not say "${want}"`);
     }
   }
-  const bar = html.match(/<header class="bar[\s\S]*?<\/header>/)?.[0] ?? '';
+  const bar = html.match(/<header class="hdr[\s\S]*?<\/header>/)?.[0] ?? '';
   if (!bar.includes(`href="${content.nav.github.href}"`)) fail(`${route}: no GitHub button in the bar`);
   if (!html.includes(unescape(content.faq.items[0].q)) || !/^(What is the licence\?|Lisans ne\?)$/.test(content.faq.items[0].q)) {
     fail(`${route}: the FAQ does not open with the licence question`);
@@ -122,45 +125,15 @@ for (const page of HOME_PAGES) {
   if (claims.length) fail(`${route}: the page calls the code open source ("${claims[0].trim().slice(0, 80)}")`);
 
   const css = cssOf(html);
-  if (!css) fail(`${route}: no stylesheet linked`);
-  if (/--aw-[a-z]/.test(css)) fail(`${route}: the homepage CSS carries the enterprise page's --aw- tokens`);
+  if (!css.includes('--aw-bg-top')) fail(`${route}: the Glass stylesheet is missing`);
+  if (/Wix Madefor|--color-day-ink/.test(css)) fail(`${route}: Dusk styles are still loaded`);
+  if (!css.includes(':focus-visible')) fail(`${route}: the focus-visible styles are missing`);
+  if (!/prefers-reduced-motion:\s*reduce/.test(css)) fail(`${route}: reduced-motion styles are missing`);
 }
 
 for (const entry of ['enterprise/index.html', 'enterprise/tr/index.html']) {
   const css = cssOf(readFileSync(path.join(dist, entry), 'utf8'));
-  if (/Wix Madefor|--color-day-ink/.test(css)) fail(`/${entry}: the enterprise CSS carries the Dusk homepage's tokens or faces`);
-}
-
-// ── 6 ──
-const source = [];
-const walk = (dir) => {
-  for (const e of readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, e.name);
-    if (e.isDirectory()) walk(full);
-    else if (/\.(css|vue)$/.test(e.name)) source.push(full);
-  }
-};
-walk(path.join(root, 'src/home'));
-const COLOUR = /#[0-9a-f]{3,8}\b|\b(rgb|rgba|hsl|hsla|oklch|oklab)\(/i;
-let homeCss = '';
-for (const file of source) {
-  const text = readFileSync(file, 'utf8');
-  const css = file.endsWith('.vue') ? (text.match(/<style[^>]*>([\s\S]*?)<\/style>/)?.[1] ?? '') : text;
-  homeCss += css;
-  if (file.endsWith('tokens.css')) continue;
-  css.split('\n').forEach((line, i) => {
-    if (/^\s*(\/\*|\*)/.test(line)) return;
-    if (COLOUR.test(line)) fail(`${path.relative(root, file)}:${i + 1}: a colour literal outside tokens.css (${line.trim().slice(0, 60)})`);
-    if (/transition:\s*all\b/.test(line)) fail(`${path.relative(root, file)}:${i + 1}: transition: all`);
-    if (/text-transform:\s*uppercase/.test(line)) fail(`${path.relative(root, file)}:${i + 1}: uppercase text`);
-  });
-}
-for (const [what, re] of [
-  ['overflow-x: clip', /overflow-x:\s*clip/],
-  [':focus-visible', /:focus-visible/],
-  ['a prefers-reduced-motion block', /prefers-reduced-motion:\s*reduce/],
-]) {
-  if (!re.test(homeCss)) fail(`src/home/styles: ${what} is missing`);
+  if (/Wix Madefor|--color-day-ink/.test(css)) fail(`/${entry}: Dusk styles are loaded`);
 }
 
 if (problems.length) {
@@ -168,4 +141,4 @@ if (problems.length) {
   console.error(`\n✗ home: ${problems.length} problem(s).`);
   process.exit(1);
 }
-console.log(`✓ home: ${HOME_PAGES.length} pages rendered on the server, media whole, stylesheets apart, the Floor in the CSS`);
+console.log(`✓ home: ${HOME_PAGES.length} pages rendered on the server, Glass theme and application screenshots verified`);

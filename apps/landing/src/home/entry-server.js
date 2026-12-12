@@ -3,6 +3,8 @@ import { renderToString } from 'vue/server-renderer';
 
 import HomePage from './HomePage.vue';
 import { headFor } from './head.js';
+import enGlass from './glass.en.js';
+import trGlass from './glass.tr.js';
 import { HOME_ALTERNATES } from '../alternates.js';
 import en from '../content.js';
 import tr from '../content.tr.js';
@@ -15,6 +17,7 @@ import tr from '../content.tr.js';
  */
 export async function render(lang) {
   const content = lang === 'tr' ? tr : en;
-  const app = createSSRApp(HomePage, { content, alternates: HOME_ALTERNATES });
+  const glass = lang === 'tr' ? trGlass : enGlass;
+  const app = createSSRApp(HomePage, { content, glass, alternates: HOME_ALTERNATES });
   return { app: await renderToString(app), head: headFor(content), title: content.hero.title };
 }

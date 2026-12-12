@@ -7,6 +7,10 @@ This file holds the unreleased changes and the latest release; at each release t
 
 ## [Unreleased]
 
+### Changed
+
+- Restored the Glass layout and product screenshots on the English and Turkish homepages.
+
 ## [1.23.0] — 2026-11-29
 
 ### Added
