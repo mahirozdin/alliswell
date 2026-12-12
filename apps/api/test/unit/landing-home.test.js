@@ -210,9 +210,10 @@ describe('the comparison looks at the apps people move from (K15)', () => {
 
 describe('the footer names the company the way the register does (U-81)', () => {
   test('the trading name leads, the registered name is labelled as such', () => {
-    const footer = read('src/home/components/HomeFooter.vue');
+    const footer = read('src/components/TheFooter.vue');
     expect(footer).toContain('company.tradingName');
-    expect(footer).toContain('footer.registeredAs');
+    expect(footer).toContain('{{ registeredAs }}');
+    expect(read('src/home/HomePage.vue')).toContain(':registered-as="content.footer.registeredAs"');
     expect(en.footer.registeredAs).toBe('Registered name');
     expect(tr.footer.registeredAs).toBe('Ticaret unvanı');
   });

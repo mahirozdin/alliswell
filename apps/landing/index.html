@@ -3,8 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#0e1017" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#0B1233" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#E9F2FF" media="(prefers-color-scheme: light)" />
+    <meta name="color-scheme" content="light dark" />
     <!--
       EE-164 — the language. A browser that prefers Turkish is sent to the
       Turkish twin before anything paints, unless the reader has chosen a
@@ -31,26 +32,14 @@
       }
     </script>
 
-    <!--
-      ADR-0061 — the page is rendered on the server (scripts/prerender.mjs), so
-      it reads complete with scripting off. This marks the document as
-      scripted BEFORE the stylesheet paints, which is the only thing the CSS
-      keys its JavaScript-only states on (tabs collapsing, pause buttons), so
-      the server's markup and the first client paint agree and nothing shifts.
-      It also remembers a language chosen with the switch (`aw_lang`, EE-164)
-      the moment it is clicked, before Vue has hydrated anything.
-    -->
+
     <script>
-      document.documentElement.classList.add('js');
-      document.addEventListener('click', function (e) {
-        var a = e.target && e.target.closest ? e.target.closest('a[data-aw-lang]') : null;
-        if (!a) return;
-        try {
-          localStorage.setItem('aw_lang', a.getAttribute('data-aw-lang'));
-        } catch (err) {
-          /* no storage: the choice lasts for this visit only */
-        }
-      });
+      try {
+        var theme = localStorage.getItem('aw_theme');
+        if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+      } catch (e) {
+        /* The stylesheet uses the system preference when storage is unavailable. */
+      }
     </script>
 
     <title>AllisWell: self-hosted tasks with alarms that ring through Silent mode</title>
@@ -78,21 +67,14 @@
       property="og:description"
       content="Tasks, notes and files in one app, on your own server or ours, with alarms that ring through Silent mode and a connector for Claude and ChatGPT."
     />
-    <!--
-      ADR-0061 — a new file name rather than a new home.jpg: `.htaccess` serves
-      /shots/*.jpg as immutable for a year, so a card under the old name would
-      keep its old picture in every cache that has seen it. OPH-412 renamed it
-      again (home-alarm) when the headline became the alarm.
-    -->
-    <meta property="og:image" content="https://alliswell.space/shots/og/home-alarm.jpg" />
+    <meta property="og:image" content="https://alliswell.space/shots/og/home.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
 
     <link rel="icon" type="image/svg+xml" href="/logo.svg" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
-    <link rel="preload" href="/fonts/wix-madefor-display-v12-latin.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="/src/home/styles/home.css" />
+    <link rel="stylesheet" href="/src/style.css" />
     <!--ssr-head-->
 
     <script type="application/ld+json">

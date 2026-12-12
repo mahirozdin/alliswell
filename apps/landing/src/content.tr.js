@@ -40,10 +40,10 @@ export default {
       'Projelere bağlı görevler, markdown notlar, dosyalar ve sessiz modda bile çalan alarmlar; ' +
       'Google Takvim ile iki yönlü eşitleme, Claude ve ChatGPT için bağlayıcı. iPhone, Android, ' +
       'web ve masaüstünde tek uygulama. Kişisel kullanım ücretsiz; ister kendi sunucunuzda, ister bizde.',
-    ogImage: '/shots/og/home-alarm-tr.jpg',
+    ogImage: '/shots/og/home-tr.jpg',
   },
 
-  skip: 'Tura geç',
+  skip: 'Özelliklere geç',
 
   ui: { pause: 'Animasyonu durdur', play: 'Animasyonu oynat' },
 

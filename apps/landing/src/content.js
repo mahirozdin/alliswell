@@ -45,10 +45,10 @@ export default {
       'Tasks in projects, markdown notes, files and alarms that ring through Silent mode, with ' +
       'two-way Google Calendar sync and a connector for Claude and ChatGPT. One app for iPhone, ' +
       'Android, the web and desktop. Free for personal use, on your own server or ours.',
-    ogImage: '/shots/og/home-alarm.jpg',
+    ogImage: '/shots/og/home.jpg',
   },
 
-  skip: 'Skip to the tour',
+  skip: 'Skip to features',
 
   ui: { pause: 'Pause the animation', play: 'Play the animation' },
 

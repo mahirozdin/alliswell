@@ -25,6 +25,7 @@ const props = defineProps({
   srcDark: { type: String, default: '' },
   /** e.g. '1320 / 2868'. Reserves the box before the image loads. */
   ratio: { type: String, default: '' },
+  dimensions: { type: Array, default: null },
   /**
    * The phone variant's CSS notch. On by default for the store captures, which
    * carry a status bar under it; off for the sales deck's bare phone screens
@@ -61,6 +62,8 @@ const shown = computed(() =>
     <div class="frame__media">
       <img
         :src="shown"
+        :width="dimensions?.[0]"
+        :height="dimensions?.[1]"
         :alt="alt"
         :loading="eager ? 'eager' : 'lazy'"
         :fetchpriority="eager ? 'high' : 'auto'"
