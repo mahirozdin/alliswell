@@ -2,6 +2,7 @@ import { newId } from './ids.js';
 import { notifyEntityWrite } from './ee.js';
 import { recordSyncWrite } from '../db/sync.js';
 import { sanitizeFileName, storageKeyFor } from '../db/files.js';
+import { storageQuotaRefusal } from './storage-quota.js';
 
 /**
  * OPH-340 — a file the SERVER holds, written through the same doors a
@@ -137,6 +138,18 @@ export async function storeServerFile(
   if (!(await targetExists(app, { workspaceId, targetType, targetId }))) {
     throw new ServerFileRefused('FILE_INVALID_TARGET');
   }
+
+  // OPH-498: a file written on a person's behalf into a workspace they own
+  // counts against their ceiling like one they uploaded. Weighed like a
+  // declaration — ready AND in-flight bytes — because these bytes are born
+  // ready and skip the client's two phases.
+  const overQuota = await storageQuotaRefusal(app, {
+    workspaceId,
+    userId: uploadedBy,
+    sizeBytes: body.length,
+    phase: 'declare',
+  });
+  if (overQuota) throw new ServerFileRefused(overQuota.code, overQuota.message);
 
   const fileId = newId();
   // OPH-331, the COMMIT phase — the one that cannot be lied to, because the

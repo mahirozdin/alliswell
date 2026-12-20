@@ -4384,6 +4384,46 @@
         "description": "Session JWT only. A personal API key is refused here with `403 AUTH_APIKEY_FORBIDDEN` (ADR-0032 §4)."
       }
     },
+    "/api/v1/me/storage": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "usedBytes": {
+                      "type": "integer"
+                    },
+                    "quotaBytes": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "fileCount": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Account"
+        ],
+        "security": [
+          {
+            "sessionJwt": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "description": "Accepts either a session JWT or a personal API key."
+      }
+    },
     "/api/v1/notes/{noteId}": {
       "get": {
         "parameters": [

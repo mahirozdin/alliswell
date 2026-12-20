@@ -19,6 +19,12 @@ function toInt(value, fallback, name) {
   return parsed;
 }
 
+function userQuotaBytes(value) {
+  const mb = toInt(value, 0, 'STORAGE_USER_QUOTA_MB');
+  if (mb < 0) throw new Error('STORAGE_USER_QUOTA_MB must be 0 (no limit) or a positive number');
+  return mb === 0 ? null : mb * 1024 * 1024;
+}
+
 function parseCorsOrigin(value) {
   if (value === undefined || value === '' || value === '*') return true;
   return value.split(',').map((origin) => origin.trim());
@@ -410,6 +416,10 @@ export function loadConfig(env = process.env) {
       // Bucket-in-path URLs: R2 accepts both styles, MinIO requires path style.
       forcePathStyle: toBool(env.STORAGE_S3_FORCE_PATH_STYLE, true, 'STORAGE_S3_FORCE_PATH_STYLE'),
       maxUploadBytes: toInt(env.STORAGE_MAX_UPLOAD_MB, 512, 'STORAGE_MAX_UPLOAD_MB') * 1024 * 1024,
+      // OPH-498 (ADR-0073): how much one person may keep in the workspaces they
+      // own. Unset or 0 = no ceiling — a self-hosted instance's disk is its own
+      // business. The hosted service sets 500.
+      userQuotaBytes: userQuotaBytes(env.STORAGE_USER_QUOTA_MB),
       presignTtlSec: toInt(env.STORAGE_PRESIGN_TTL_SEC, 3600, 'STORAGE_PRESIGN_TTL_SEC'),
       sweepSec: toInt(env.STORAGE_SWEEP_SEC, 3600, 'STORAGE_SWEEP_SEC'),
     }),

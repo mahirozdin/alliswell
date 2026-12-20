@@ -85,7 +85,10 @@ yapanlar dahil. Bkz. [docs/AI.md](AI.md).
 ### Ücretsiz mi?
 
 Kişisel kullanım ve kendi sunucunuzda çalıştırmak için evet — kalıcı olarak,
-katman yok, reklam yok. Ticari kullanım lisans gerektirir:
+katman yok, reklam yok. Barındırılan serviste tek sınır dosya depolamadır: ekler
+için **kişi başına 500 MB**; görev, not ve projelerde sınır yok. Kendi sunucunuzda
+yönetici bir sınır koymadıkça depolama sınırı yoktur.
+Ticari kullanım lisans gerektirir:
 [Lisans ve ticari kullanım](../README.md#-licence--commercial-use).
 
 ### Kendi sunucumda çalıştırmak istiyorum

@@ -157,6 +157,26 @@
               ]
             }
           }
+        },
+        {
+          "name": "GET /api/v1/me/storage",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me/storage",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me",
+                "storage"
+              ]
+            },
+            "description": "Accepts either a session JWT or a personal API key."
+          }
         }
       ]
     },
