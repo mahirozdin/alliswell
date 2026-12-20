@@ -5,6 +5,13 @@
 > Bir satır gözlenince (ya da artık anlamsızsa) silinir; bir aksaklık bulunursa TASKS'a iş olur.
 > Her oturumda okunmaz.
 
+## Depolama göstergesi (2026-12-20, OPH-499, ADR-0073)
+
+**NOT RUN**: `flutter test` (geniş/dar rail, telefon Ayarlar) ve Vitest yeşil; cihazda bakılmadı.
+
+- OPH-499 — **Android ve iPhone, açık ve koyu tema** (NOT RUN): Ayarlar'da hesabın altındaki Depolama satırı; çubuk %75'te turuncu, %90'da kırmızı; dokununca Dosyalar açılıyor; dolu hesapta yükleme "Depolama alanın dolu…" diyor.
+- OPH-499 — **web ve masaüstü, geniş ve dar pencere** (NOT RUN): göstergenin rail'in en altında durduğu, kısa pencerede rail kaydırılınca yerinde kaldığı.
+
 ## Widget turu: Takvim widget'ı ve liste widget'ının yeni görünümü (2026-11-29, OPH-495…497)
 
 Hepsi **NOT RUN**: Swift bu makinede derlenmez (saf mantık RunnerTests'te, görünüm yapısal

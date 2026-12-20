@@ -865,6 +865,7 @@
     "routeNotFound": "That link does not lead anywhere in this version of AllisWell.",
     "goHome": "Go to Home",
     "AI_RATE_LIMITED": "Slow down a little — the AI limit refills in a minute.",
+    "STORAGE_QUOTA_EXCEEDED": "Your storage is full. Delete some files to make room, then try again.",
     "AI_DAILY_CAP": "Today's AI budget on this server is used up. It resets tomorrow.",
     "AI_UPSTREAM_AUTH_FAILED": "The provider rejected your API key. Renew it in Settings → AI.",
     "AI_UPSTREAM_RATE_LIMITED": "The provider reports a rate/quota limit — check your plan and billing on the provider side.",
@@ -1256,6 +1257,13 @@
     "fromCamera": "Take a photo",
     "fromFiles": "Files",
     "pickFailed": "Could not open the picker"
+  },
+  "storage": {
+    "title": "Storage",
+    "used": "{used} of {total} used",
+    "percent": "{percent}%",
+    "full": "Storage is full. Delete files to add new ones.",
+    "semantics": "Storage: {percent}% used, {used} of {total}. Opens Files."
   },
   "files": {
     "myFolders": "My folders",

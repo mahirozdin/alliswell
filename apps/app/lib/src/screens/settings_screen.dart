@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:markdown_forge/markdown_forge.dart';
+
 import '../core/app_version.dart';
 import '../core/date_format.dart';
 import '../core/date_input.dart';
@@ -16,6 +17,8 @@ import '../features/auth/providers.dart';
 import '../features/auth/ui/sign_out.dart';
 import '../features/calendar/apple/apple_calendar_card.dart';
 import '../features/devices/devices_screen.dart' show DevicesSettingsRow;
+import '../features/files/providers.dart' show myStorageProvider;
+import '../features/files/ui/storage_meter.dart';
 import '../features/integrations/ui/caldav_calendar_card.dart';
 import '../features/integrations/ui/google_calendar_card.dart';
 import '../features/workspaces/workspaces.dart';
@@ -112,6 +115,10 @@ class SettingsScreen extends ConsumerWidget {
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => context.push('/settings/account'),
               ),
+              // OPH-499: the storage meter, under who you are — the phone's
+              // place for it, since a phone has no rail (ADR-0073 §5). Draws
+              // nothing (and no divider) on a server without a ceiling.
+              const _StorageMeterRow(),
               const Divider(indent: AwSpace.x4, endIndent: AwSpace.x4),
               // S1: each group says what is inside it, so nobody has to open
               // one to find out.
@@ -429,6 +436,25 @@ class SettingsScreen extends ConsumerWidget {
             onTap: () => signOutWithConfirm(context, ref),
           ),
         ),
+      ],
+    );
+  }
+}
+
+/// The storage meter plus the divider above it, both only when there is a
+/// ceiling to show (OPH-499).
+class _StorageMeterRow extends ConsumerWidget {
+  const _StorageMeterRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final storage = ref.watch(myStorageProvider).value;
+    if (storage?.quotaBytes == null) return const SizedBox.shrink();
+    return const Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Divider(indent: AwSpace.x4, endIndent: AwSpace.x4),
+        AwStorageMeter(placement: AwStorageMeterPlacement.settings),
       ],
     );
   }

@@ -864,6 +864,7 @@
     "routeNotFound": "Bu bağlantı AllisWell’in bu sürümünde bir yere gitmiyor.",
     "goHome": "Ana sayfaya dön",
     "AI_RATE_LIMITED": "Biraz yavaşla — yapay zekâ limiti bir dakikada dolar.",
+    "STORAGE_QUOTA_EXCEEDED": "Depolama alanın dolu. Yer açmak için birkaç dosya sil, sonra tekrar dene.",
     "AI_DAILY_CAP": "Bu sunucunun günlük yapay zekâ bütçesi bitti. Yarın sıfırlanır.",
     "AI_UPSTREAM_AUTH_FAILED": "Sağlayıcı API anahtarını reddetti. Ayarlar → Yapay zekâ’dan anahtarı yenile.",
     "AI_UPSTREAM_RATE_LIMITED": "Sağlayıcı limit/kota hatası bildirdi — sağlayıcı tarafında plan ve faturalandırmanı kontrol et.",
@@ -1255,6 +1256,13 @@
     "fromCamera": "Fotoğraf çek",
     "fromFiles": "Dosyalar",
     "pickFailed": "Seçici açılamadı"
+  },
+  "storage": {
+    "title": "Depolama",
+    "used": "{total} alanın {used} kadarı kullanılıyor",
+    "percent": "%{percent}",
+    "full": "Depolama alanın dolu. Yeni dosya eklemek için birkaç dosya sil.",
+    "semantics": "Depolama: %{percent} dolu, {total} alanın {used} kadarı kullanılıyor. Dosyalar'ı açar."
   },
   "files": {
     "myFolders": "Klasörlerim",

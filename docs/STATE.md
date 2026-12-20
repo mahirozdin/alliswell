@@ -18,7 +18,7 @@
 | Current phase            | **v1.23.0 son sürüm (2026-11-29).** Epic 36–37 tamam; widget turu. |
 | Current epic             | **Epic 38** güvenlik düzeltmeleri (SEC-001…541), sonra Epic 36/37 follow-up'ları |
 | ➡️ **Next task**         | **SEC-001** — Fix security finding (api), Epic 38 security audit fixes |
-| Last completed           | Widget turu (OPH-495…497, DESIGN §8 W5/W6/W10): iPhone Takvim widget'ı; listede halka proje rengi, + ve sayı yok. Sapma: koyu temada bugün rakamı beyaz değil #04234E (beyaz 2.86:1). |
+| Last completed           | Depolama sınırı ve göstergesi (OPH-498…499, ADR-0073). |
 
 ## Kullanıcıdan bekleyen (sahibin adımları)
 
@@ -108,6 +108,9 @@ Cihazda bakılacaklar (isteğe bağlı gözlem): [DEVICE-CHECKS.md](DEVICE-CHECK
 ## Sahip kararları (bağlayıcı — yeniden tartışılmaz)
 
 Alana özgü kararlar [LESSONS.md](LESSONS.md)'de, alan başlıkları altında. Burada her işi bağlayanlar:
+
+- **Depolama (2026-12-20, ADR-0073):** serviste kişi başına 500 MB dosya, başka sınır yok;
+  self-host sınırsız.
 
 - **Alarm ve widget turu (2026-11-12, Epic 36–37, #46–#50):** zil ekranı **yön A** (eşit 2 sütun
   ızgara, altta tam genişlik Onayla; çoklu alarmda liste + Tümünü ertele/onayla); aynı dakikadaki acil

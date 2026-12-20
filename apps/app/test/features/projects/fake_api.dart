@@ -30,6 +30,13 @@ class FakeApi {
   bool storageConfigured = true;
   int storageMaxUploadBytes = 512 * 1024 * 1024;
 
+  /// OPH-499 — the person's ceiling (`/me/storage`); null = the server sets
+  /// none, which is also what a server without the route looks like to the
+  /// meter. [storageUsedBytes] overrides the sum of [files] when set.
+  int? storageQuotaBytes;
+  int? storageUsedBytes;
+  int myStorageRequests = 0;
+
   /// READY files (they sync). Uploading attempts live in [pendingUploads]
   /// until /complete, mirroring the server's invisible-until-verified rule.
   final List<Map<String, dynamic>> files = [];
@@ -47,6 +54,13 @@ class FakeApi {
   int revision = 0;
   final List<Map<String, String>> deleted = [];
   int _seq = 0;
+
+  int _myUsedBytes() =>
+      storageUsedBytes ??
+      files.fold<int>(
+        0,
+        (sum, f) => sum + ((f['sizeBytes'] as num?)?.toInt() ?? 0),
+      );
 
   void _bump() => revision += 1;
 
@@ -1688,6 +1702,17 @@ class FakeApi {
       );
     }
 
+    if (path == '/api/v1/me/storage' && options.method == 'GET') {
+      myStorageRequests += 1;
+      return Future.value(
+        jsonBody(200, {
+          'usedBytes': _myUsedBytes(),
+          'quotaBytes': storageQuotaBytes,
+          'fileCount': files.length,
+        }),
+      );
+    }
+
     if (path == '/api/v1/storage' && options.method == 'GET') {
       return Future.value(
         jsonBody(200, {
@@ -1707,6 +1732,18 @@ class FakeApi {
             'code': 'STORAGE_NOT_CONFIGURED',
             'error': 'Service Unavailable',
             'message': 'storage off',
+          }),
+        );
+      }
+      final quota = storageQuotaBytes;
+      final declared = (body?['sizeBytes'] as num?)?.toInt() ?? 0;
+      if (quota != null && _myUsedBytes() + declared > quota) {
+        return Future.value(
+          jsonBody(403, {
+            'statusCode': 403,
+            'code': 'STORAGE_QUOTA_EXCEEDED',
+            'error': 'Forbidden',
+            'message': 'storage full',
           }),
         );
       }

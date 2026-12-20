@@ -175,6 +175,59 @@ void main() {
     },
   );
 
+  test('OPH-499: the storage meter is re-asked after a file lands, and after '
+      'a full-storage refusal — not after any other failure', () async {
+    var reads = 0;
+    container = ProviderContainer(
+      overrides: [
+        filesApiProvider.overrideWithValue(api),
+        uploadTransportProvider.overrideWithValue(transport.call),
+        syncEngineProvider.overrideWith((ref) => null),
+        myStorageProvider.overrideWith((ref) async {
+          reads += 1;
+          return null;
+        }),
+      ],
+    );
+    Future<void> settle() => container.read(myStorageProvider.future);
+    await settle();
+    expect(reads, 1);
+    final notifier = container.read(uploadsProvider.notifier);
+
+    await notifier.start(
+      workspaceId: ws,
+      targetType: 'project',
+      targetId: 'P1',
+      source: picked('a.pdf'),
+    );
+    await settle();
+    expect(reads, 2, reason: 'a landed file changes the footprint');
+
+    api.failInitWith = const ApiException('STORAGE_NOT_CONFIGURED', 'off');
+    await notifier.start(
+      workspaceId: ws,
+      targetType: 'project',
+      targetId: 'P1',
+      source: picked('b.pdf'),
+    );
+    await settle();
+    expect(reads, 2, reason: 'nothing about the footprint changed');
+
+    api.failInitWith = const ApiException('STORAGE_QUOTA_EXCEEDED', 'full');
+    await notifier.start(
+      workspaceId: ws,
+      targetType: 'project',
+      targetId: 'P1',
+      source: picked('c.pdf'),
+    );
+    await settle();
+    expect(reads, 3, reason: 'the meter should say "full" at once');
+    expect(
+      container.read(uploadsProvider).last.errorCode,
+      'STORAGE_QUOTA_EXCEEDED',
+    );
+  });
+
   test('a failed PUT is retryable and dismissable', () async {
     container = build();
     transport.mode = TransportMode.fail;
