@@ -84,13 +84,14 @@ final networkImageProvider = Provider<AwImageProviderFn>(
 /// The presigned PUT itself. A BARE dio on purpose: the URL carries its own
 /// SigV4 authorization, and our Authorization header would make the store
 /// reject the request (two auth mechanisms). Tests swap in a fake transport.
-typedef UploadTransport = Future<void> Function({
-  required String url,
-  required Map<String, String> headers,
-  required PickedUpload source,
-  void Function(int sent, int total)? onProgress,
-  CancelToken? cancelToken,
-});
+typedef UploadTransport =
+    Future<void> Function({
+      required String url,
+      required Map<String, String> headers,
+      required PickedUpload source,
+      void Function(int sent, int total)? onProgress,
+      CancelToken? cancelToken,
+    });
 
 final uploadTransportProvider = Provider<UploadTransport>((ref) {
   final dio = Dio();

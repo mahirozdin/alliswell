@@ -268,5 +268,6 @@ const _mimeByExt = <String, String>{
   'xls': 'application/vnd.ms-excel',
   'xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   'ppt': 'application/vnd.ms-powerpoint',
-  'pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'pptx':
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation',
 };
