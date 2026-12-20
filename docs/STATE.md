@@ -15,7 +15,7 @@
 
 |                          |                                                                                              |
 | ------------------------ | -------------------------------------------------------------------------------------------- |
-| Current phase            | **v1.23.0 son sürüm (2026-11-29).** Epic 36–37 tamam; widget turu. |
+| Current phase            | **v1.24.0 son sürüm (2026-12-20).** Depolama sınırı ve göstergesi. |
 | Current epic             | **Epic 38** güvenlik düzeltmeleri (SEC-001…541), sonra Epic 36/37 follow-up'ları |
 | ➡️ **Next task**         | **SEC-001** — Fix security finding (api), Epic 38 security audit fixes |
 | Last completed           | Depolama sınırı ve göstergesi (OPH-498…499, ADR-0073). |
