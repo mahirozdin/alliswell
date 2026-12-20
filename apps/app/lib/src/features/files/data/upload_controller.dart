@@ -171,6 +171,8 @@ class UploadsNotifier extends Notifier<List<UploadJob>> {
       );
 
       await api.complete(ticket.fileId);
+      // OPH-499: the storage meter reads the server's measurement.
+      ref.invalidate(myStorageProvider);
       await ref.read(syncEngineProvider)?.syncNow();
       _remove(localId);
       return ticket.fileId;
@@ -179,6 +181,8 @@ class UploadsNotifier extends Notifier<List<UploadJob>> {
         localId,
         (j) => j.copyWith(phase: UploadPhase.failed, errorCode: e.code),
       );
+      // A full storage refusal is news the meter should carry at once.
+      if (e.code == 'STORAGE_QUOTA_EXCEEDED') ref.invalidate(myStorageProvider);
       return null;
     } on DioException catch (e) {
       if (CancelToken.isCancel(e)) {

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "AllisWell REST API",
-    "version": "1.23.0",
+    "version": "1.24.0",
     "description": "Tasks, notes, projects, files and reminders — the same surface the AllisWell apps use, open to your own scripts through a personal API key.",
     "license": {
       "name": "See LICENSE",
@@ -4382,6 +4382,46 @@
           }
         ],
         "description": "Session JWT only. A personal API key is refused here with `403 AUTH_APIKEY_FORBIDDEN` (ADR-0032 §4)."
+      }
+    },
+    "/api/v1/me/storage": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "usedBytes": {
+                      "type": "integer"
+                    },
+                    "quotaBytes": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "fileCount": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Account"
+        ],
+        "security": [
+          {
+            "sessionJwt": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "description": "Accepts either a session JWT or a personal API key."
       }
     },
     "/api/v1/notes/{noteId}": {

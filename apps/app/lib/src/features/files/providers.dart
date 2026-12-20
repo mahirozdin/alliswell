@@ -17,7 +17,8 @@ import 'data/upload_controller.dart';
 
 export 'data/attach_source.dart';
 export 'data/file_attachment.dart' show FileAttachment, ProjectFileEntry;
-export 'data/files_api.dart' show FilesApi, StorageStatus, FileDownload;
+export 'data/files_api.dart'
+    show FilesApi, StorageStatus, FileDownload, PersonalStorage;
 export 'data/picked_upload.dart' show PickedUpload;
 export 'data/upload_controller.dart'
     show UploadJob, UploadPhase, UploadsNotifier, mimeForName;
@@ -37,6 +38,21 @@ final filesApiProvider = Provider<FilesApi>(
 final storageStatusProvider = FutureProvider<StorageStatus>(
   (ref) => ref.watch(filesApiProvider).storageStatus(),
 );
+
+/// The person's storage against the instance's ceiling (OPH-499, ADR-0073) —
+/// REST, never replicated: it is the server's measurement. Null when it cannot
+/// be asked (signed out, an older server without the route, offline), so the
+/// meter simply stays away instead of showing an error in the rail. The upload
+/// controller and the delete action invalidate it after every change.
+final myStorageProvider = FutureProvider<PersonalStorage?>((ref) async {
+  final session = ref.watch(authControllerProvider).value;
+  if (session == null) return null;
+  try {
+    return await ref.watch(filesApiProvider).myStorage();
+  } on ApiException {
+    return null;
+  }
+});
 
 /// Runs one named way of picking (OPH-244). Required positional argument, not
 /// an optional one: the bug this replaced was a call that forgot to say what it

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../features/ee/providers.dart';
 import '../features/ee/team_origin.dart';
 import '../features/ee/ui/approvals_entry.dart';
+import '../features/files/ui/storage_meter.dart';
 import '../features/onboarding/tour.dart';
 import '../features/quick_access/ui/quick_access_rail_section.dart';
 import '../search/ui/global_search_entry.dart';
@@ -64,67 +65,80 @@ class AwShellRail extends StatelessWidget {
         borderRadius: const BorderRadius.all(Radius.circular(AwRadius.xl)),
         child: SafeArea(
           right: false,
-          child: NavigationRail(
-            extended: extended,
-            labelType: extended
-                ? NavigationRailLabelType.none
-                : NavigationRailLabelType.all,
-            selectedIndex: selected,
-            onDestinationSelected: onSelected,
-            minWidth: kAwRailMinWidth,
-            groupAlignment: -0.9,
-            // OPH-374: search everywhere heads the rail — the first thing on
-            // the left, as in every desktop app with a palette (DESIGN §40 P1).
-            leading: tourAnchors
-                ? TourAnchor(target: TourTarget.search, child: search)
-                : search,
-            // OPH-199: the shortcut section sits right under the
-            // destinations. `scrollable` is not optional — a full rail on a
-            // short window would otherwise overflow.
-            scrollable: true,
-            trailing: SizedBox(
-              // The rail lives in an unbounded Row, and `minExtendedWidth` is
-              // only a floor, so a long shortcut title would otherwise widen
-              // the whole rail.
-              width: extended ? 256 : kAwRailMinWidth,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // EE-294: Approvals, directly under Requests — the rail's
-                  // last destination. A link rather than a section
-                  // (`approvals_entry.dart` says why), drawn only for
-                  // approval authority.
-                  EeApprovalsRailEntry(extended: extended),
-                  extended
-                      ? const QuickAccessRailSection()
-                      : const QuickAccessRailButton(),
-                ],
+          // OPH-499: the storage meter sits at the rail's foot, under
+          // everything that scrolls, the way a drive shows it (ADR-0073 §5).
+          child: Column(
+            children: [
+              Expanded(child: _rail(search)),
+              AwStorageMeter(
+                placement: extended
+                    ? AwStorageMeterPlacement.railExtended
+                    : AwStorageMeterPlacement.railCompact,
               ),
-            ),
-            destinations: [
-              for (final section in sections)
-                NavigationRailDestination(
-                  icon: KeyedSubtree(
-                    key: navKeys?[section]?.icon,
-                    child: Tooltip(
-                      message: section.description,
-                      waitDuration: const Duration(milliseconds: 600),
-                      child: Icon(section.icon),
-                    ),
-                  ),
-                  selectedIcon: KeyedSubtree(
-                    key: navKeys?[section]?.selected,
-                    child: Icon(section.selectedIcon),
-                  ),
-                  label: Text(section.title),
-                ),
             ],
           ),
         ),
       ),
     );
   }
+
+  Widget _rail(Widget search) => NavigationRail(
+    extended: extended,
+    labelType: extended
+        ? NavigationRailLabelType.none
+        : NavigationRailLabelType.all,
+    selectedIndex: selected,
+    onDestinationSelected: onSelected,
+    minWidth: kAwRailMinWidth,
+    groupAlignment: -0.9,
+    // OPH-374: search everywhere heads the rail — the first thing on
+    // the left, as in every desktop app with a palette (DESIGN §40 P1).
+    leading: tourAnchors
+        ? TourAnchor(target: TourTarget.search, child: search)
+        : search,
+    // OPH-199: the shortcut section sits right under the
+    // destinations. `scrollable` is not optional — a full rail on a
+    // short window would otherwise overflow.
+    scrollable: true,
+    trailing: SizedBox(
+      // The rail lives in an unbounded Row, and `minExtendedWidth` is
+      // only a floor, so a long shortcut title would otherwise widen
+      // the whole rail.
+      width: extended ? 256 : kAwRailMinWidth,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // EE-294: Approvals, directly under Requests — the rail's
+          // last destination. A link rather than a section
+          // (`approvals_entry.dart` says why), drawn only for
+          // approval authority.
+          EeApprovalsRailEntry(extended: extended),
+          extended
+              ? const QuickAccessRailSection()
+              : const QuickAccessRailButton(),
+        ],
+      ),
+    ),
+    destinations: [
+      for (final section in sections)
+        NavigationRailDestination(
+          icon: KeyedSubtree(
+            key: navKeys?[section]?.icon,
+            child: Tooltip(
+              message: section.description,
+              waitDuration: const Duration(milliseconds: 600),
+              child: Icon(section.icon),
+            ),
+          ),
+          selectedIcon: KeyedSubtree(
+            key: navKeys?[section]?.selected,
+            child: Icon(section.selectedIcon),
+          ),
+          label: Text(section.title),
+        ),
+    ],
+  );
 }
 
 /// A signed-in page opened over the shell keeps the rail from

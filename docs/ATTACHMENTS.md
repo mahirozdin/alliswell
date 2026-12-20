@@ -40,7 +40,7 @@ deviations are called out inline and in TASKS.md acceptance notes.
 
 Out of scope for v1 (parked, §11): multipart upload for >5 GB files, client-side
 thumbnails/transcodes, camera capture, per-workspace quotas (usage *display*
-ships in OPH-157; enforcement is v2), local binary cache for offline viewing.
+ships in OPH-157; a per-PERSON ceiling shipped in OPH-498, ADR-0073), local binary cache for offline viewing.
 
 ## 1. Storage backend — R2 via the S3 protocol
 
@@ -250,11 +250,13 @@ everything. Documented honestly in the UI spec (§7).
 | `PATCH /api/v1/files/:fileId` | rename `{name}` (`ready` only) → revision bump |
 | `DELETE /api/v1/files/:fileId` | abort or delete (§5) → 204 |
 | `GET  /api/v1/workspaces/:workspaceId/files/usage` | `{totalBytes, fileCount}` over `ready` rows (OPH-157) |
+| `GET  /api/v1/me/storage` | the person's own `{usedBytes, quotaBytes\|null, fileCount}` across the workspaces they own (ADR-0073) |
 
 Error codes (stable, machine-readable): `STORAGE_NOT_CONFIGURED` (503),
 `FILE_NOT_FOUND`, `FILE_INVALID_TARGET` (target missing/deleted/wrong
 workspace), `FILE_TOO_LARGE`, `FILE_NAME_INVALID`, `FILE_UPLOAD_INCOMPLETE`,
-`FILE_UPLOAD_MISMATCH`, `FILE_NOT_READY` (complete/rename on the wrong status).
+`FILE_UPLOAD_MISMATCH`, `FILE_NOT_READY` (complete/rename on the wrong status),
+`STORAGE_QUOTA_EXCEEDED` (403, the person's ceiling — ADR-0073).
 
 Authorization: any workspace member may upload, rename, delete (files follow
 task/note write semantics, not the owner/admin-only project delete). Every
@@ -350,6 +352,7 @@ STORAGE_S3_ACCESS_KEY_ID=…
 STORAGE_S3_SECRET_ACCESS_KEY=…
 STORAGE_S3_FORCE_PATH_STYLE=true      # R2: works either way; MinIO: required
 STORAGE_MAX_UPLOAD_MB=512             # complete-time enforced cap (§2.1)
+STORAGE_USER_QUOTA_MB=0               # per-person ceiling, 0 = none (ADR-0073)
 STORAGE_PRESIGN_TTL_SEC=3600          # 60 … 604800 (R2 hard cap)
 STORAGE_SWEEP_SEC=3600                # stale 'uploading' reaper cadence
 ```
@@ -362,7 +365,9 @@ a boot error, not a runtime surprise.
 
 - **Multipart upload** (>5 GB or resumable) — single presigned PUT only.
 - **Thumbnails/transcodes** — originals only; image rows downscale client-side.
-- **Quota enforcement** — usage endpoint + Files-tab footer only (OPH-157).
+- **Per-workspace quota** — usage endpoint + Files-tab footer only (OPH-157). The per-person
+  ceiling (`STORAGE_USER_QUOTA_MB`, `GET /me/storage`, `STORAGE_QUOTA_EXCEEDED`) is
+  [ADR-0073](adr/0073-per-person-storage-quota.md).
 - **Local binary cache** for offline viewing — metadata offline, bytes online.
 - **Camera capture** (image_picker) — file/gallery picker only (file_picker's
   PHPicker path needs no new iOS permission strings; camera does).

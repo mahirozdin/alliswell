@@ -30,6 +30,44 @@ class StorageStatus {
   final int presignTtlSec;
 }
 
+/// `GET /api/v1/me/storage` (OPH-499, ADR-0073) — how much the person keeps
+/// across the workspaces they own, against the instance's ceiling.
+class PersonalStorage {
+  const PersonalStorage({
+    required this.usedBytes,
+    required this.quotaBytes,
+    required this.fileCount,
+  });
+
+  factory PersonalStorage.fromJson(Map<String, dynamic> json) =>
+      PersonalStorage(
+        usedBytes: (json['usedBytes'] as num?)?.toInt() ?? 0,
+        quotaBytes: (json['quotaBytes'] as num?)?.toInt(),
+        fileCount: (json['fileCount'] as num?)?.toInt() ?? 0,
+      );
+
+  final int usedBytes;
+
+  /// Null when the server sets no ceiling (a self-hosted default): there is
+  /// then nothing to measure against, and no meter is drawn.
+  final int? quotaBytes;
+  final int fileCount;
+
+  /// 0…1 of the ceiling, clamped — an account already over it on the day the
+  /// ceiling arrived reads full, never past full.
+  double get fraction {
+    final quota = quotaBytes;
+    if (quota == null || quota <= 0) return 0;
+    return (usedBytes / quota).clamp(0.0, 1.0);
+  }
+
+  /// Whole percent for the label. Rounded DOWN, so "100%" is said only when
+  /// nothing more fits — rounding 99.6 up would announce a full drive early.
+  int get percent => (fraction * 100).floor();
+
+  bool get isFull => quotaBytes != null && usedBytes >= quotaBytes!;
+}
+
 /// What upload-init answers: the file id plus exactly where and how to PUT.
 class UploadTicket {
   const UploadTicket({
@@ -61,6 +99,12 @@ class FilesApi {
   Future<StorageStatus> storageStatus() => _run(() async {
     final res = await _dio.get<Map<String, dynamic>>('/api/v1/storage');
     return StorageStatus.fromJson(res.data ?? const {});
+  });
+
+  /// The person's own footprint and ceiling (OPH-499).
+  Future<PersonalStorage> myStorage() => _run(() async {
+    final res = await _dio.get<Map<String, dynamic>>('/api/v1/me/storage');
+    return PersonalStorage.fromJson(res.data ?? const {});
   });
 
   /// Step 1 of the upload handshake (ATTACHMENTS.md §2.1).

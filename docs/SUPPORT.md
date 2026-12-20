@@ -82,6 +82,9 @@ free-tier input. See [docs/AI.md](AI.md).
 ### Is it free?
 
 For personal use and self-hosting, yes — permanently, with no tier and no ads.
+On the hosted service the one limit is file storage: **500 MB per person** for
+attachments; tasks, notes and projects have no cap. A self-hosted instance has
+no storage limit unless its operator sets one.
 Commercial use needs a licence: see
 [Licence & commercial use](../README.md#-licence--commercial-use).
 

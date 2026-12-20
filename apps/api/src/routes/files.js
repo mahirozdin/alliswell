@@ -22,6 +22,7 @@ import { coded } from '../lib/errors.js';
 import { recordSyncWrite } from '../db/sync.js';
 import { notifyEntityWrite } from '../lib/ee.js';
 import { sanitizeFileName, storageKeyFor, softDeleteReadyFile } from '../db/files.js';
+import { storageQuotaRefusal } from '../lib/storage-quota.js';
 
 /**
  * OPH-331 — ask every registered upload guard, refuse on the first no.
@@ -272,6 +273,16 @@ export default async function fileRoutes(app) {
         }
       }
 
+      // OPH-498: the person's own storage ceiling (ADR-0073), before any
+      // extension guard — the cheap refusal, with nothing stored.
+      const overQuota = await storageQuotaRefusal(app, {
+        workspaceId,
+        userId: request.user.id,
+        sizeBytes,
+        phase: 'declare',
+      });
+      if (overQuota) throw coded(app.httpErrors.forbidden(overQuota.message), overQuota.code);
+
       // OPH-331. The DECLARE phase: the caller has said how big this will be
       // and no bytes have moved, so a refusal here is the cheap one. It is
       // also the one that can be lied to — see the commit-phase check.
@@ -355,6 +366,22 @@ export default async function fileRoutes(app) {
           ),
           'FILE_UPLOAD_MISMATCH',
         );
+      }
+
+      // OPH-498: the ceiling again, against what storage measured. Over it,
+      // this attempt can never be accepted, so it is removed now rather than
+      // left to hold space until the sweep.
+      const overQuota = await storageQuotaRefusal(app, {
+        workspaceId: row.workspace_id,
+        userId: request.user.id,
+        sizeBytes: head.size,
+        phase: 'commit',
+        fileId: row.id,
+      });
+      if (overQuota) {
+        await app.storage.remove(row.storage_key);
+        await app.db('files').where({ id: row.id, status: 'uploading' }).delete();
+        throw coded(app.httpErrors.forbidden(overQuota.message), overQuota.code);
       }
 
       // OPH-331. The COMMIT phase, and the reason there are two: `head.size`

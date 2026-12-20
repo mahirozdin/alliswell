@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../core/format.dart';
 import '../../../core/persisted_prefs.dart';
 
@@ -454,6 +455,7 @@ Future<bool> confirmFileDelete(
   try {
     await ref.read(filesApiProvider).delete(file.id);
     ref.read(fileUrlCacheProvider).evict(file.id);
+    ref.invalidate(myStorageProvider); // OPH-499: the space came back
     await ref.read(syncEngineProvider)?.syncNow();
     return true;
   } on ApiException catch (e) {

@@ -288,7 +288,8 @@ link; nothing else in the product relays bytes (ADR-0011's amendment).
    ]
    ```
 4. Fill `STORAGE_S3_*` in `.env` and restart. `STORAGE_MAX_UPLOAD_MB` (default 10) is enforced _before_ an upload starts, and an upload that lies about its
-   size has its object deleted.
+   size has its object deleted. `STORAGE_USER_QUOTA_MB` (default 0 = no limit) caps how much one person keeps across the
+   workspaces they own ([ADR-0073](adr/0073-per-person-storage-quota.md)).
 
 Details: [ATTACHMENTS.md](ATTACHMENTS.md).
 
