@@ -170,6 +170,18 @@ curl -s -G "$ALLISWELL_URL/api/v1/workspaces/$WS/tasks" \
   --data-urlencode 'q=fatura' --data-urlencode 'status=open' --data-urlencode 'limit=20'
 ```
 
+What you finished in a week — `completedFrom` and `completedTo` are both
+inclusive, like `dueFrom` and `dueTo`:
+
+```bash
+curl -s -G "$ALLISWELL_URL/api/v1/workspaces/$WS/tasks" \
+  -H "Authorization: Bearer $ALLISWELL_KEY" \
+  --data-urlencode 'completedFrom=2026-12-14T00:00:00+03:00' \
+  --data-urlencode 'completedTo=2026-12-20T23:59:59.999+03:00'
+```
+
+A cancelled or reopened task has no completion time, so it is not in the answer.
+
 ### Take all your notes out
 
 ```bash
@@ -6266,6 +6278,8 @@ curl -X POST 'https://api.alliswell.space/api/v1/workspaces/:workspaceId/import/
 | `tagId` | ULID | no | 26-character identifier |
 | `dueFrom` | string (date-time) | no | — |
 | `dueTo` | string (date-time) | no | — |
+| `completedFrom` | string (date-time) | no | — |
+| `completedTo` | string (date-time) | no | — |
 | `urgent` | boolean | no | — |
 | `q` | string | no | length 1–200 |
 | `limit` | integer | no | 1–200, default `50` |

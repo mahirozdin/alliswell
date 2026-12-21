@@ -151,6 +151,30 @@ describe('read tools', () => {
     expect(open.structuredContent.tasks.length).toBeGreaterThanOrEqual(3);
   });
 
+  it('list_tasks filters by completion moment, this workspace only (OPH-505)', async () => {
+    const stranger = await registerUser(app, { email: 'mcp-completed@example.com' });
+    const done = async (who, title, completedAt) => {
+      const { id } = await seed(who.headers, who.workspace.id, 'tasks', {
+        title,
+        status: 'completed',
+      });
+      tables.tasks.find((t) => t.id === id).completed_at = new Date(completedAt);
+    };
+    await done(owner, 'Geçen hafta', '2026-12-13T20:59:59.999Z');
+    await done(owner, 'İlk an', '2026-12-13T21:00:00.000Z');
+    await done(owner, 'Son an', '2026-12-20T20:59:59.999Z');
+    await done(owner, 'Gelecek hafta', '2026-12-20T21:00:00.000Z');
+    await done(stranger, 'Başkasının işi', '2026-12-16T09:00:00.000Z');
+    await seed(owner.headers, owner.workspace.id, 'tasks', { title: 'Açık' });
+
+    const week = await callTool(app, access, 'list_tasks', {
+      completedFrom: '2026-12-14T00:00:00+03:00',
+      completedTo: '2026-12-20T23:59:59.999+03:00',
+    });
+    expect(week.isError).toBeFalsy();
+    expect(week.structuredContent.tasks.map((t) => t.title)).toEqual(['Son an', 'İlk an']);
+  });
+
   it('get_task carries checklist, tag names and project name', async () => {
     const project = await seed(owner.headers, owner.workspace.id, 'projects', { name: 'Ev' });
     const tag = await seed(owner.headers, owner.workspace.id, 'tags', { name: 'fatura' });

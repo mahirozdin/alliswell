@@ -4497,6 +4497,18 @@
                   "disabled": true
                 },
                 {
+                  "key": "completedFrom",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "completedTo",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
                   "key": "urgent",
                   "value": "",
                   "description": "",

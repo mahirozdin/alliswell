@@ -168,6 +168,36 @@ describe('GET /workspaces/:wsId/tasks — filters & pagination (OPH-032)', () =>
     expect(byTag.items.map((t) => t.title)).toEqual(['tagged']);
   });
 
+  it('filters by completion moment: both bounds inclusive, like dueFrom/dueTo (OPH-505)', async () => {
+    const done = async (title, completedAt) => {
+      const { id } = (await createTask({ title, status: 'completed' })).json();
+      tables.tasks.find((t) => t.id === id).completed_at = new Date(completedAt);
+      return id;
+    };
+    // The week of Monday 2026-12-14 in Istanbul (UTC+3).
+    await done('one-ms-early', '2026-12-13T20:59:59.999Z');
+    await done('first-moment', '2026-12-13T21:00:00.000Z');
+    await done('last-moment', '2026-12-20T20:59:59.999Z');
+    await done('next-week', '2026-12-20T21:00:00.000Z');
+    await createTask({ title: 'open', dueAt: '2026-12-16T09:00:00.000Z' });
+    await createTask({ title: 'cancelled', status: 'cancelled' });
+    const reopened = await done('reopened', '2026-12-16T09:00:00.000Z');
+    await app.inject({
+      method: 'POST',
+      url: `/api/v1/tasks/${reopened}/reopen`,
+      headers: owner.headers,
+    });
+
+    const from = 'completedFrom=2026-12-14T00:00:00%2B03:00';
+    const to = 'completedTo=2026-12-20T23:59:59.999%2B03:00';
+    const titles = async (qs) => (await listTasks(qs)).json().items.map((t) => t.title);
+    expect(await titles(`?${from}&${to}`)).toEqual(['last-moment', 'first-moment']);
+    expect(await titles(`?${from}`)).toEqual(['next-week', 'last-moment', 'first-moment']);
+    expect(await titles(`?${to}`)).toEqual(['last-moment', 'first-moment', 'one-ms-early']);
+
+    expect((await listTasks('?completedFrom=yesterday')).statusCode).toBe(400);
+  });
+
   it('searches title+description with ?q= (OPH-167, the notes-q twin)', async () => {
     await createTask({ title: 'Sunum hazırla', description: 'pazartesi teslim' });
     await createTask({ title: 'Alakasız iş' });
