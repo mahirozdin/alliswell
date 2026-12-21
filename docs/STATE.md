@@ -15,10 +15,10 @@
 
 |                          |                                                                                              |
 | ------------------------ | -------------------------------------------------------------------------------------------- |
-| Current phase            | **v1.24.0 son sürüm (2026-12-20).** Depolama sınırı ve göstergesi. |
+| Current phase            | **v1.25.0 son sürüm (2026-12-22).** İlk değer, günün sonu, kendi verin. |
 | Current epic             | **Epic 38** güvenlik (SEC-001…541), sonra Epic 36/37 follow-up (OPH-509…513 orada) |
 | ➡️ **Next task**         | **SEC-001** — Fix security finding (api), Epic 38 |
-| Last completed           | Epic 39: ilk değer, günün sonu, kendi verin (OPH-500…508); yayınlanmadı. |
+| Last completed           | Epic 39: ilk değer, günün sonu, kendi verin (OPH-500…508, v1.25.0). |
 
 ## Kullanıcıdan bekleyen (sahibin adımları)
 
