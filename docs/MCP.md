@@ -97,7 +97,7 @@ Twenty-five tools, no delete tool — by design (loosening it needs a new ADR):
 
 | Tool | What it does |
 | --- | --- |
-| `list_tasks` | Filtered list, plus `today` / `overdue` in your timezone. `today` = due today, or its "when" day has come and it is not overdue. Every task read returns `startAt` ("when") and `estimatedMinutes` |
+| `list_tasks` | Filtered list, plus `today` / `overdue` in your timezone. `today` = due today, or its "when" day has come and it is not overdue. `completedFrom` / `completedTo` = what you finished in that range (both ends included). Every task read returns `startAt` ("when") and `estimatedMinutes` |
 | `get_task` | One task in full — checklist, tags, project, alarms, its notes and how it repeats (`repeat`) |
 | `create_task` | Create a task; an unknown/ambiguous project creates nothing and asks. Takes `startAt` ("when": the day it shows in Today, never the deadline or the alarm) and `estimatedMinutes` (the calendar block length) |
 | `update_task` | Change title, description, status, priority, dates (incl. `startAt` "when"), duration (`estimatedMinutes`, `null` clears), urgency, project or tags |
@@ -159,6 +159,9 @@ Deliberate limits, so nothing here surprises you:
 - **Importing from Todoist or TickTick stays in the app and the API**
   ([ADR-0052](adr/0052-importing-from-other-apps.md)): an export file is a file,
   and the assistant already has `create_task` for one thing at a time.
+- **Exporting everything stays in the app and the API** (ADR-0076): the app
+  builds the zip on the device, a script uses `GET /workspaces/:id/export/notes`
+  and `/export/tasks`, and an export never passes through the connector.
 
 ## Self-hosting notes
 

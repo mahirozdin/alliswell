@@ -634,7 +634,7 @@ export const MCP_TOOLS = [
   {
     name: 'list_tasks',
     title: 'List tasks',
-    description: `List tasks with filters. \`today\`/\`overdue\` use the account owner's timezone. \`today\` = due today, or its 'when' day (\`startAt\`) has come and it is not overdue. ${DATA_NOTE}`,
+    description: `List tasks with filters. \`today\`/\`overdue\` use the account owner's timezone. \`today\` = due today, or its 'when' day (\`startAt\`) has come and it is not overdue. \`completedFrom\`/\`completedTo\` (ISO-8601 with an offset, both inclusive) = finished in that range. ${DATA_NOTE}`,
     annotations: { readOnlyHint: true },
     inputSchema: {
       type: 'object',
@@ -659,6 +659,8 @@ export const MCP_TOOLS = [
         projectId: ULID_SCHEMA,
         dueBefore: { type: 'string' },
         dueAfter: { type: 'string' },
+        completedFrom: TIMESTAMP_SCHEMA,
+        completedTo: TIMESTAMP_SCHEMA,
         overdue: { type: 'boolean' },
         today: { type: 'boolean' },
         limit: { type: 'integer', minimum: 1, maximum: 50 },
@@ -686,6 +688,10 @@ export const MCP_TOOLS = [
       if (args.projectId) query = query.where({ project_id: args.projectId });
       if (args.dueBefore) query = query.where('due_at', '<=', new Date(args.dueBefore));
       if (args.dueAfter) query = query.where('due_at', '>=', new Date(args.dueAfter));
+      if (args.completedFrom) {
+        query = query.where('completed_at', '>=', new Date(args.completedFrom));
+      }
+      if (args.completedTo) query = query.where('completed_at', '<=', new Date(args.completedTo));
       const rows = await query.select();
       return { tasks: rows.slice(0, limit).map(leanTask), truncated: rows.length > limit };
     },

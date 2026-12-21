@@ -223,6 +223,71 @@ describe.runIf(enabled)('integration: bulk import/export + API keys (OPH-266, OP
     expect(new Set(seen).size).toBe(25);
   });
 
+  it('task export: whole rows over real SQL, paged, and only this workspace (OPH-506)', async () => {
+    const mine = await register('tasks-mine');
+    const theirs = await register('tasks-theirs');
+    const call = (who, method, path, payload) =>
+      app.inject({ method, url: `/api/v1${path}`, headers: who.headers, payload });
+    const wsPath = `/workspaces/${mine.workspace.id}`;
+
+    const tag = (await call(mine, 'POST', `${wsPath}/tags`, { name: 'fatura' })).json();
+    const whole = (
+      await call(mine, 'POST', `${wsPath}/tasks`, {
+        title: 'Işık faturasını öde',
+        tagIds: [tag.id],
+        dueAt: '2026-12-22T17:00:00+03:00',
+      })
+    ).json();
+    for (const [title, sortOrder] of [
+      ['ikinci', 2],
+      ['birinci', 1],
+    ]) {
+      await call(mine, 'POST', `/tasks/${whole.id}/checklist`, { title, sortOrder });
+    }
+    const rule = { freq: 'daily', interval: 90, basis: 'completion' };
+    const series = await call(mine, 'POST', `${wsPath}/task-series`, {
+      rule,
+      template: { title: 'Işık faturasını öde' },
+      anchorAt: '2026-12-22T17:00:00+03:00',
+      fromTaskId: whole.id,
+    });
+    expect(series.statusCode).toBe(201);
+    const imported = await call(mine, 'POST', `${wsPath}/import/tasks`, {
+      tasks: Array.from({ length: 24 }, (_, i) => ({ title: `Sayfalı ${i}` })),
+    });
+    expect(imported.json().created).toHaveLength(24);
+    await call(theirs, 'POST', `/workspaces/${theirs.workspace.id}/tasks`, { title: 'Başkasının' });
+
+    const seen = [];
+    let cursor = null;
+    do {
+      const res = await call(
+        mine,
+        'GET',
+        `${wsPath}/export/tasks?limit=10${cursor ? `&cursor=${cursor}` : ''}`,
+      );
+      expect(res.statusCode).toBe(200);
+      seen.push(...res.json().tasks);
+      cursor = res.json().nextCursor;
+    } while (cursor && seen.length < 100);
+
+    expect(seen.map((t) => t.id).sort()).toEqual([whole.id, ...imported.json().created].sort());
+    const exported = seen.find((t) => t.id === whole.id);
+    expect(exported).toMatchObject({
+      tagIds: [tag.id],
+      checklist: [{ title: 'birinci' }, { title: 'ikinci' }],
+      dueAt: '2026-12-22T14:00:00.000Z',
+    });
+    expect(exported.repeat).toMatchObject(rule);
+
+    const foreign = await call(theirs, 'GET', `${wsPath}/export/tasks`);
+    expect(foreign.statusCode).toBe(403);
+    expect(foreign.body).not.toContain('Sayfalı');
+    // The key binding holds on this door too.
+    const key = await mintKey(theirs, 'yedek');
+    expect((await call(key, 'GET', `${wsPath}/export/tasks`)).statusCode).toBe(403);
+  });
+
   it('a real API key drives the whole script end to end, then revocation stops it dead', async () => {
     const ws = owner.workspace.id;
     const key = await mintKey(owner, 'yedekleme script’i');

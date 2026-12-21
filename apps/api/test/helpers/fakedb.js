@@ -379,7 +379,8 @@ export function fakeDb({
     if (maybeVal === undefined) return (row) => row[condOrCol] === opOrVal;
     const op = OPS[opOrVal];
     if (!op) throw new Error(`fakeDb: unsupported operator "${opOrVal}"`);
-    return (row) => op(row[condOrCol], maybeVal);
+    // As in SQL, a NULL column never satisfies a comparison.
+    return (row) => row[condOrCol] != null && op(row[condOrCol], maybeVal);
   }
 
   // SQL BETWEEN: inclusive at both ends; a NULL column never matches.
