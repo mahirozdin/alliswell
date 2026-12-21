@@ -243,7 +243,7 @@
       "developer": "API erişimi ve yönetimi",
       "developerSub": "API anahtarları ve kullanım belgeleri",
       "data": "Veri",
-      "dataSub": "İçe aktarma, tamamlanan işler, paylaşım günlüğü",
+      "dataSub": "İçe ve dışa aktarma, tamamlanan işler, paylaşım günlüğü",
       "account": "Hesap",
       "team": "Takım",
       "teamSub": "Ayarlar, üyeler ve davetler",
@@ -4491,6 +4491,24 @@
       "offline": "Sunucuya ulaşılamadı. İçe aktarma bağlantı ister.",
       "read": "Bu dosya okunamadı."
     }
+  },
+  "export": {
+    "title": "Her şeyi dışa aktar",
+    "sub": "Bütün çalışma alanların tek zip dosyasında",
+    "intro": "Tek bir zip dosyası, bu cihazda ve cihazdaki verilerinle hazırlanır. Hiçbir yere gönderilmez.",
+    "contents": "İçinde ne var",
+    "tasks": "Görevler, JSON olarak ve tablo programlarının açtığı CSV olarak",
+    "projects": "Projeler ve etiketler, JSON olarak",
+    "notes": "Notlar, her biri ayrı bir Markdown dosyası",
+    "attachments": "Ekli dosyalar ve görseller içinde yok. Gerekenleri görevinden, notundan ya da projesinden indir.",
+    "action": "Zip dosyasını oluştur",
+    "working": "Verilerin toplanıyor…",
+    "formatZip": "Zip dosyası",
+    "failed": "Dışa aktarma hazırlanamadı. Lütfen tekrar dene.",
+    "notReady": "Verilerin henüz bu cihaza inmedi. Bağlantını kontrol edip tekrar dene.",
+    "stale": "Sunucuya ulaşılamadı. Dosyada bu cihazın son aldığı veriler var.",
+    "missing": "Henüz bu cihaza inmediği için dosyada olmayan: {names}",
+    "readme": "AllisWell dışa aktarımı\n{date}\n\nHer çalışma alanı için bir klasör:\n{folders}\n\nHer klasörde:\n- tasks.json: bütün görevler; kontrol listeleri, etiketleri ve tekrar kurallarıyla\n- tasks.csv: aynı görevler tablo olarak (UTF-8, virgülle ayrılmış)\n- projects.json ve tags.json: görevlerin kimlikle gösterdiği projeler ve etiketler\n- notes: her not için bir Markdown dosyası, arşivdekiler dahil\n\ntasks.json ve tasks.csv içindeki saatler UTC'dir (ISO 8601).\n=, +, - ya da @ ile başlayan tablo hücrelerinin önüne kesme işareti konur; böylece tablo programı onları formül diye çalıştırmaz.\nEkli dosyalar ve görseller dahil değildir; nottaki görsel bağlantı olarak kalır.\n"
   },
   "capture": {
     "added": "Eklendi: {title} · {due}",

@@ -31,20 +31,20 @@ class _RecordingSink implements NoteFileSink {
   final shared = <String>[];
   final printed = <String>[];
   final saved = <String>[];
-  final formats = <NoteExportFormat>[];
+  final formats = <ExportFormat>[];
   Uint8List? lastBytes;
 
   /// `null` mimics the user backing out of the save dialog.
   String? savePath = '/tmp/note.pdf';
 
   @override
-  bool canShare(NoteExportFormat format) => true;
+  bool canShare(ExportFormat format) => true;
 
   @override
   Future<void> share(
     Uint8List bytes,
     String filename,
-    NoteExportFormat format,
+    ExportFormat format,
   ) async {
     lastBytes = bytes;
     shared.add(filename);
@@ -61,7 +61,7 @@ class _RecordingSink implements NoteFileSink {
   Future<String?> saveToFiles(
     Uint8List bytes,
     String filename,
-    NoteExportFormat format,
+    ExportFormat format,
   ) async {
     lastBytes = bytes;
     saved.add(filename);

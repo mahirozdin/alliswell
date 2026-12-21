@@ -151,7 +151,9 @@ Deliberate limits, so nothing here surprises you:
 - **File contents never leave through the connector** — no download links, no
   bytes, only metadata. That covers exports too: PDF and Word (`.docx`) files
   are made in the app on the device ([ADR-0048](adr/0048-docx-export-own-ooxml-writer.md)),
-  and an assistant reads the note's markdown with `get_note` instead.
+  and an assistant reads the note's markdown with `get_note` instead. The whole
+  account as one zip is made there too: Settings ▸ Data ▸ "Export everything"
+  ([ADR-0076](adr/0076-account-export-on-the-device.md)).
 - Colours and icons are not settable by the AI: those are yours to pick.
 - **Calendar connections (Google, iCloud/CalDAV) are set up in the app**; the
   connector never handles a calendar password ([ADR-0059](adr/0059-caldav-connector.md)).
