@@ -7,6 +7,7 @@ import '../../../widgets/status_views.dart';
 import '../providers.dart';
 import 'auth_messages.dart';
 import 'auth_scaffold.dart';
+import 'social_sign_in_buttons.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
@@ -142,6 +143,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           onPressed: _submitting ? null : () => context.go('/login'),
           child: Text('auth.toLogin'.tr()),
         ),
+        const SizedBox(height: 12),
+        const SocialSignInButtons(),
       ],
     );
   }
