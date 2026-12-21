@@ -226,6 +226,11 @@ class SyncEngine {
     return syncNow();
   }
 
+  /// Whether the last page this engine applied said that more were waiting:
+  /// until the next one lands, the replica holds part of a workspace.
+  bool get isBehind => _behind;
+  bool _behind = false;
+
   Future<bool> _syncRound() async {
     // Being torn down (workspace switch / sign-out) is not a failure.
     if (_stopped) return true;
@@ -698,6 +703,7 @@ class SyncEngine {
           toRevision: page.toRevision,
         );
       }
+      _behind = page.hasMore;
       if (!page.hasMore) return;
     }
   }

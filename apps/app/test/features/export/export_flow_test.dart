@@ -24,6 +24,7 @@ import 'package:alliswell/src/sync/db/database.dart';
 import 'package:alliswell/src/sync/providers.dart';
 import 'package:alliswell/src/sync/sync_api.dart';
 import 'package:alliswell/src/sync/sync_engine.dart';
+import 'package:alliswell/src/widgets/sheets.dart';
 
 import '../../support/sync_overrides.dart';
 import '../auth/test_support.dart';
@@ -164,6 +165,7 @@ void main() {
           databaseProvider.overrideWithValue(db),
           syncApiProvider.overrideWithValue(api),
           workspacesProvider.overrideWith((ref) async => workspaces),
+          exportZipperProvider.overrideWithValue(_inProcess),
         ],
       );
       addTearDown(container.dispose);
@@ -211,6 +213,68 @@ void main() {
       expect(file.missing, isEmpty);
       expect(container.read(runningSyncEnginesProvider), {engine});
       expect(engine.isStopped, isFalse);
+    });
+
+    // The first page of a first pull already makes the workspace look like one
+    // the device holds, so the bound on waiting for news must not apply to it.
+    testWidgets('a first pull slower than the wait for news is not cut '
+        'short', (tester) async {
+      final gate = Completer<void>();
+      api = _PagedApi({
+        'W1': ['T1', 'T2', 'T3'],
+      })..laterPages = gate.future;
+      final container = containerFor([_workspace('W1', 'Ev')]);
+      final engine = SyncEngine(db: db, api: api, workspaceId: 'W1');
+      addTearDown(engine.dispose);
+      container.read(runningSyncEnginesProvider).add(engine);
+      unawaited(engine.syncNow());
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(await db.select(db.tasks).get(), hasLength(1));
+
+      AccountExport? file;
+      unawaited(
+        container.read(accountExporterProvider)().then((f) => file = f),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(kExportRefreshWait * 3);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(file, isNull, reason: 'two of the three tasks are still out');
+
+      gate.complete();
+      for (var i = 0; i < 20 && file == null; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(titles(ZipDecoder().decodeBytes(file!.bytes), 'Ev'), [
+        'T1',
+        'T2',
+        'T3',
+      ]);
+      expect(file!.stale, isFalse);
+    });
+
+    testWidgets('a workspace that is up to date does not wait for a silent '
+        'server', (tester) async {
+      api = _PagedApi({
+        'W1': ['T1'],
+      });
+      final container = containerFor([_workspace('W1', 'Ev')]);
+      final engine = SyncEngine(db: db, api: api, workspaceId: 'W1');
+      addTearDown(engine.dispose);
+      container.read(runningSyncEnginesProvider).add(engine);
+      await engine.syncNow();
+      api.laterPages = Completer<void>().future;
+
+      AccountExport? file;
+      unawaited(
+        container.read(accountExporterProvider)().then((f) => file = f),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(kExportRefreshWait);
+      for (var i = 0; i < 20 && file == null; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(titles(ZipDecoder().decodeBytes(file!.bytes), 'Ev'), ['T1']);
+      expect(file!.stale, isTrue);
     });
 
     test('every workspace gets a folder of its own, the hidden one of a '
@@ -288,6 +352,46 @@ void main() {
         throwsA(isA<ExportNotReady>()),
       );
     });
+  });
+
+  testWidgets('the ways out stay reachable under a long notice on a phone '
+      'held sideways', (tester) async {
+    tester.view.physicalSize = const Size(640, 360);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await AwI18n.instance.setLocale(const Locale('en'));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [noteFileSinkProvider.overrideWithValue(_Sink())],
+        child: MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showAwSheet<void>(
+                context,
+                builder: (_) => ExportReadySheet(
+                  bytes: Uint8List(8),
+                  filename: 'AllisWell-2026-12-22.zip',
+                  format: NoteExportFormat.md,
+                  failedMessage: '',
+                  notice: exportNotice(
+                    stale: true,
+                    missing: [for (var i = 0; i < 12; i++) 'Workspace $i'],
+                  ),
+                ),
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final save = find.byKey(const Key('note-export-save'));
+    await tester.ensureVisible(save);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(save).bottom, lessThanOrEqualTo(360));
   });
 
   group('Settings ▸ Data ▸ Export everything', () {

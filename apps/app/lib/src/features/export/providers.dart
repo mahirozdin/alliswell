@@ -38,7 +38,8 @@ class ExportNotReady implements Exception {
 }
 
 /// How long the export waits for news about a workspace this device already
-/// holds. A first pull is not cut short: without it there is nothing.
+/// holds. A pull with pages still to come is not cut short — a first one would
+/// leave half an account in the file.
 const kExportRefreshWait = Duration(seconds: 10);
 
 typedef ExportZipper =
@@ -153,9 +154,22 @@ Future<_Freshness> _catchUp(Ref ref, String workspaceId) async {
   }
   try {
     final round = engine.converge();
-    final converged = hadData
-        ? await round.timeout(kExportRefreshWait, onTimeout: () => false)
-        : await round;
+    var converged = false;
+    if (hadData) {
+      var waiting = true;
+      while (waiting) {
+        waiting = false;
+        converged = await round.timeout(
+          kExportRefreshWait,
+          onTimeout: () {
+            waiting = engine!.isBehind;
+            return false;
+          },
+        );
+      }
+    } else {
+      converged = await round;
+    }
     if (!await pulled()) return _Freshness.missing;
     return converged ? _Freshness.fresh : _Freshness.stale;
   } finally {

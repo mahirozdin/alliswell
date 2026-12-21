@@ -19,7 +19,8 @@ theirs, on our server and on their own, with a connection and without one.
    included. A workspace no engine keeps in sync gets one sync round for the export.
 3. **It waits for the first pull**, the whole of it: the round is awaited, because `lastPulledAt`
    is already stamped by a first pull's first page. A workspace the device already holds waits
-   at most 10 s for news. What could not be refreshed, and a workspace that never arrived, is
+   at most 10 s for news, unless the server has said that more pages are coming: then it waits
+   for them. What could not be refreshed, and a workspace that never arrived, is
    said on the sheet and in `README.txt`. With nothing on the device there is no file.
 4. **The files:** `tasks.json`, `tasks.csv`, `projects.json`, `tags.json`, `notes/*.md`, and a
    `README.txt` at the top. JSON is the complete form, in the `{"tasks": […]}` shape of the
