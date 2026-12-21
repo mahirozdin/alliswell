@@ -59,8 +59,8 @@ a step of the tour. §12.7's once-per-device start, "Skip" and replay from Setti
 ## Consequences
 
 - The first alarm rings minutes after sign-up, in front of the person, and the permission prompt
-  arrives with it. A new-task form opened with a near deadline no longer derives a reminder an
-  hour before it when that hour has passed; it would have been saved as a missed alarm.
+  arrives with it. The new-task form no longer derives a reminder an hour before the deadline when
+  that moment has passed; it would have been saved as a missed alarm. Quick add still does.
 - Somebody who only writes notes is still asked: "first run" is an account with no task.
 - One callback (`HomeScreen._onFirstItem`) hears every choice, so a content-free count of the
   three (OPH-508) needs no second place.

@@ -204,6 +204,50 @@ void main() {
     expect(saved['remindAt'], isNull);
   });
 
+  testWidgets('Alarm: a look at the date, cancelled or accepted, brings no '
+      'reminder that has already passed', (tester) async {
+    final api = FakeApi();
+    // The date picker reads the real clock and reaches five years.
+    final real = DateTime.now();
+    final tomorrow = DateTime(real.year, real.month, real.day + 1, 14);
+    await pump(
+      tester,
+      api,
+      more: [alarmClockProvider.overrideWithValue(() => tomorrow)],
+    );
+    Future<void> tap(Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    await tap(alarm);
+    await tester.enterText(
+      find.byKey(const Key('task-sheet-title')),
+      'Look up',
+    );
+    await tester.pumpAndSettle();
+    final due = find.byKey(const Key('task-sheet-due'));
+    final remindSet = find.byTooltip('task.clearReminder'.tr());
+    await tap(due);
+    await tap(find.text('Cancel').last);
+    expect(remindSet, findsNothing);
+
+    await tap(due);
+    await tap(find.text('OK'));
+    await tap(find.text('OK'));
+    expect(remindSet, findsNothing);
+
+    await tap(find.byKey(const Key('task-sheet-create')));
+    final saved = api.tasks.single;
+    expect(
+      DateTime.parse(saved['dueAt'] as String).toLocal(),
+      DateTime(real.year, real.month, real.day + 1, 14, 2),
+    );
+    expect(saved['remindAt'], isNull);
+  });
+
   test('two minutes from now is a whole minute, and a new day or year', () {
     expect(
       awFirstAlarmTime(DateTime(2026, 12, 22, 14, 30, 59)),

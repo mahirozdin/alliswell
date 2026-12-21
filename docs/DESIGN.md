@@ -1421,7 +1421,9 @@ at capture time, not at 02:00 when nothing rang.)_
   it stays derived; the moment the user hand-picks or clears the reminder it is
   theirs, and no due-date edit ever overwrites it again (§17 D5's "editing must
   not change what the user didn't touch", applied to derivation). Clearing the
-  due date takes a still-derived reminder with it.
+  due date takes a still-derived reminder with it. _(Amended by OPH-501: in the
+  create sheet a deadline an hour or less away derives no reminder; it would
+  already have passed.)_
 - **C3 — Home quick add asks for the deadline, once, skippably.** Submitting the
   Home quick-add bar opens the one shared date+time picker (§17 D5) prefilled
   with the selected calendar day. Backing out is the skip path: the task still

@@ -303,11 +303,6 @@ class _TaskCreateSheetState extends ConsumerState<TaskCreateSheet> {
       _priority = 'medium';
       _isUrgent = true;
       _syncAutoReminder();
-      // OPH-501: a deadline minutes away has its "an hour before" in the
-      // past; saved, it would show as a missed alarm.
-      if (!(_remindAt?.isAfter(ref.read(alarmClockProvider)()) ?? true)) {
-        _remindAt = null;
-      }
     }
     _openedTitle = _title.text;
     _openedDescription = _description.text;
@@ -373,10 +368,13 @@ class _TaskCreateSheetState extends ConsumerState<TaskCreateSheet> {
   /// Keeps a derived reminder glued to the deadline (round 14): due set and
   /// reminder empty-or-derived → reminder lands [kAwAutoReminderGap] before
   /// due; due cleared → a derived reminder leaves with it. A hand-set
-  /// reminder is never touched.
+  /// reminder is never touched. OPH-501: a deadline less than the gap away
+  /// derives none — already past, it would ring or read as missed on save.
   void _syncAutoReminder() {
     if (_dueAt != null && (_remindAt == null || _remindAuto)) {
-      _remindAt = awAutoReminderFor(_dueAt);
+      final derived = awAutoReminderFor(_dueAt)!;
+      final now = ref.read(alarmClockProvider)();
+      _remindAt = derived.isAfter(now) ? derived : null;
       _remindAuto = true;
     } else if (_dueAt == null && _remindAuto) {
       _remindAt = null;
