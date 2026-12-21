@@ -351,6 +351,8 @@
   "home": {
     "allCaughtUp": "Bugünlük bu kadar",
     "allCaughtUpBody": "Açık görevin kalmadı.",
+    "dayDoneOne": "Bugünün planı tamam · {n} görev",
+    "dayDoneOther": "Bugünün planı tamam · {n} görev",
     "quickAddHint": "Görev ekle… örn. yarın 15:00 #iş",
     "quickAddForDay": "{date} için hızlı ekle…",
     "added": "Eklendi: {title} · {when}",
@@ -376,7 +378,11 @@
     "searchEmptyBody": "“{query}” ile eşleşen bir şey yok.",
     "firstRunTitle": "Henüz görev yok",
     "firstRunBody": "Yukarıdaki kutuya yazarak ilk görevini ekle.",
-    "firstRunAdd": "İlk görevini ekle",
+    "firstRunAsk": "İlk ne ekleyelim? Birini seç ya da yukarıdaki kutuya yaz.",
+    "firstRunTask": "Görev",
+    "firstRunAlarm": "Alarm",
+    "firstRunNote": "Not",
+    "firstRunTaskExample": "yarın 15:00 diş hekimi #sağlık",
     "firstRunImport": "Todoist ya da TickTick'ten taşı",
     "firstSyncLoading": "Görevlerin getiriliyor…",
     "quickAddHintShort": "Görev ekle"
@@ -1289,6 +1295,7 @@
   "completed": {
     "title": "Tamamlananlar",
     "sub": "Bitirdiğin her şey",
+    "weeks": "Bu hafta {n} · geçen hafta {m}",
     "scope": "Tamamlanan görevler, yeniden eskiye — görevin kendi tarihi varsa ona, yoksa tamamlanma zamanına göre.",
     "emptyTitle": "Henüz tamamlanan yok",
     "emptyBody": "Bitirdiğin görevler burada, en yeniden en eskiye doğru birikir.",

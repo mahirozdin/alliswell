@@ -81,15 +81,21 @@ void main() {
     await tester.pumpWidget(await teamApp(api));
     await tester.pumpAndSettle();
 
-    final sentence = find.text('home.firstRunBody'.tr());
-    expect(sentence, findsOneWidget);
-    final text = tester.getRect(sentence);
+    // OPH-501: the sentence is the question now, and its answers count too.
+    final said = [
+      for (final finder in [
+        find.text('home.firstRunAsk'.tr()),
+        for (final item in ['task', 'alarm', 'note'])
+          find.byKey(Key('home-first-$item')),
+      ])
+        tester.getRect(finder),
+    ];
     final fabs = find.byType(FloatingActionButton);
     expect(fabs, findsWidgets);
     for (final element in fabs.evaluate()) {
       final fab = tester.getRect(find.byWidget(element.widget));
       expect(
-        text.overlaps(fab),
+        said.any((rect) => rect.overlaps(fab)),
         isFalse,
         reason: 'the empty state sits behind a floating button',
       );

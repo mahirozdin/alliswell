@@ -11,6 +11,7 @@ import '../../../sync/providers.dart';
 import '../../../theme/tokens.dart';
 import '../../../widgets/refreshable.dart';
 import '../../../widgets/status_views.dart';
+import '../data/completed_counts.dart';
 import '../data/task.dart';
 import '../providers.dart';
 import 'task_tile.dart';
@@ -107,13 +108,16 @@ class _CompletedScreenState extends ConsumerState<CompletedScreen> {
                   controller: _scroll,
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: awListPadding(context, top: AwSpace.x2),
-                  // +1 for the scope line, which sits ABOVE the data the way
-                  // the alarm log's does — the reader learns what they are
-                  // looking at before they read it.
-                  itemCount: rows.length + 1,
-                  itemBuilder: (context, index) => index == 0
-                      ? const _ScopeLine()
-                      : rows[index - 1].build(context, ref),
+                  // +2 for the weekly line and the scope line. The scope
+                  // sits ABOVE the data the way the alarm log's does — the
+                  // reader learns what they are looking at before they read
+                  // it.
+                  itemCount: rows.length + 2,
+                  itemBuilder: (context, index) => switch (index) {
+                    0 => _WeeksLine(today: today),
+                    1 => const _ScopeLine(),
+                    _ => rows[index - 2].build(context, ref),
+                  },
                 );
               },
             ),
@@ -138,6 +142,41 @@ class _CompletedScreenState extends ConsumerState<CompletedScreen> {
       rows.add(_TaskRow(task: task, dateFormat: dateFormat));
     }
     return rows;
+  }
+}
+
+/// "This week N · last week M" (OPH-505): two counts and no verdict. Counted
+/// over the replica, not over the pages loaded below it.
+class _WeeksLine extends ConsumerWidget {
+  const _WeeksLine({required this.today});
+
+  final DateTime today;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final monday = awStartOfWeek(today);
+    final since = DateTime(monday.year, monday.month, monday.day - 7);
+    final done = ref.watch(completedSinceProvider(since)).value;
+    if (done == null) return const SizedBox.shrink();
+    final weeks = completedWeeks(
+      awWithoutPending(done, ref.watch(pendingDeletesProvider), (t) => t.id),
+      today,
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AwSpace.x2,
+        AwSpace.x1,
+        AwSpace.x2,
+        AwSpace.x1,
+      ),
+      child: Text(
+        'completed.weeks'.tr(
+          args: {'n': '${weeks.thisWeek}', 'm': '${weeks.lastWeek}'},
+        ),
+        key: const Key('completed-weeks'),
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
+    );
   }
 }
 

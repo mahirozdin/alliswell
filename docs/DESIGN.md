@@ -761,7 +761,8 @@ _(Added 2026-07-27. Round 9 #2 — the OPH-103 philosophy taken to its end:
   Below the rail (< 800 px): ⚡ (only while the Quick Access bubble is off), **"View ⌄"**
   (`HomeViewMenuButton`: the current view's glyph + ⌄, tooltip "View", ≥ 48 × 48) and Settings.
   The menu holds List/Board (checked), the calendar's show/hide and the §34 order with "Reverse";
-  on the board, "Edit view" (columns) instead of calendar and order. No magnifier in the bar: the
+  on the board, "Edit view" (columns) instead of calendar and order; on both, "Completed"
+  (§20 C4, OPH-505). No magnifier in the bar: the
   orb beside the tab bar is the one search glyph (ADR-0055). Home's local filter (§12) is a body
   field, `filter_list` glyph and clear (×), the first sliver of `home-scroll`; the list rests one
   field-height down (a short list is padded so it still can), a pull reveals it, and the same pull
@@ -1013,10 +1014,26 @@ bir yerden görmek gibi bişey olabilmeli".)_
   the data is already there, and an archive that needs the network is an archive
   you cannot trust. Its scope is stated above the data (v1: `completed` only),
   the way the alarm log states its own.
+  _Rev. 2026-12-22 (OPH-505): Home's "View ⌄" opens it too (§16 H5), and so does C6.
+  It starts with "This week N · last week M", counted by completion time over the whole
+  replica, not over the loaded pages: local Monday-first weeks, as the calendar draws
+  them; cancelled and reopened tasks are not in it. Two counts, never a percentage,
+  arrow, chart or target._
 - **C5 — The widget agrees with the app.** The same day-long persistence and the
   same muted row apply to the home-screen widget (§8 W6/W9). A task the app shows
   as done today and the widget shows as gone is the contradiction §17 D3 already
   rules out for dates.
+- **C6 — Today says when its plan is done (OPH-504, Epic 39).** Once no open task
+  is overdue or on today, and at least one was completed today, Today ends with one
+  quiet line on the page: a check, "Today's plan is done · N tasks", both in
+  `onSurfaceVariant`, and a "Completed" link to C4 (≥ 44 pt; it moves under the
+  sentence when large text needs the width). N is what was completed on this local
+  day, late tasks included although C1 already took their rows off the list; a
+  cancelled or reopened task is not counted. The line folds with its section, sits in
+  the selected day's group when that day is today, and Today's header is there to
+  carry it even without a row. Never under a tag filter or in a search, and not on an
+  empty Home, whose own state says "all caught up". A plain statement: no modal,
+  sound, animation, streak, score or comparison.
 
 ## 21. Screen transitions (round 10 — OPH-194)
 
@@ -1407,7 +1424,9 @@ at capture time, not at 02:00 when nothing rang.)_
   it stays derived; the moment the user hand-picks or clears the reminder it is
   theirs, and no due-date edit ever overwrites it again (§17 D5's "editing must
   not change what the user didn't touch", applied to derivation). Clearing the
-  due date takes a still-derived reminder with it.
+  due date takes a still-derived reminder with it. _(Amended by OPH-501: in the
+  create sheet a deadline an hour or less away derives no reminder; it would
+  already have passed.)_
 - **C3 — Home quick add asks for the deadline, once, skippably.** Submitting the
   Home quick-add bar opens the one shared date+time picker (§17 D5) prefilled
   with the selected calendar day. Backing out is the skip path: the task still
@@ -1981,7 +2000,7 @@ U-11 (research `ux-core-screens.md` Q8); U-08's desktop dialog. `tasks/ui/task_c
 | N7 | Scope: the create sheet only. The task detail's Durum / Öncelik / Proje dropdowns are the next step, on the same choice sheet. | One surface per turn. |
 | K1 | `test/features/tasks/create_sheet_header_test.dart` (7 widget tests); `create_sheet_input_style_test.dart` (N5–N6, phone and desktop at 1× and 2×, the choice sheet). | Kabul of OPH-403. |
 
-## 50. First run: the four-step tour and the empty Home (OPH-404)
+## 50. First run: the four-step tour and the empty Home (OPH-404, OPH-501)
 
 U-33, U-28; copy A-12. Research `ux-core-screens.md` §4.1. `onboarding/tour.dart`, `home/home_screen.dart`.
 
@@ -1989,9 +2008,9 @@ U-33, U-28; copy A-12. Research `ux-core-screens.md` §4.1. `onboarding/tour.dar
 | --- | --- | --- |
 | F1 | **Four steps, each something to do:** Hızlı yaz (the syntax, with an example the offline parser reads — "yarın 15:00 diş hekimi #sağlık") · Sesle ekle · Acil alarm · Her yerde ara. Sesle ekle only where the microphone is drawn (`aiStatus.enabled`); a team's window puts Talepler in its place. No tab-by-tab steps, no welcome or farewell card. | Seven steps toured Notes and Files and never said how to add a task (U-33). |
 | F2 | **Each step spotlights its own control** through a `TourAnchor` (quick-add field, microphone, search orb or rail entry). The alarm step points at the first open task on Home that will ring (urgent, alarm not silenced, due later — `tourAlarmTaskId`) when that row is wholly on screen, and otherwise at the quick-add field, where a time is typed; a target not on screen with no stand-in is a centred card. The search step's body names the search button on iOS and Android and teaches Ctrl+K / ⌘K only on a desktop (`tour.searchBodyTouch`). The card goes below an anchor in the top half, above one in the bottom half, right of a rail item; it is placed in the overlay's own box. "Atla" sits in the card left of "İleri", so "İleri" never moves; the last step has only "Bitti". | The spotlight used to point at unlabelled tab icons, and Skip sat on the settings gear; the alarm step was a card over the calendar and the search step told a phone about Ctrl+K (polish 4 T-03). |
-| F3 | **Two empty Homes:** no task of any status in scope (`hasAnyTaskProvider`) → "Henüz görev yok" / "Yukarıdaki kutuya yazarak ilk görevini ekle." + a filled "İlk görevini ekle" (focuses the quick-add field; only with `tasks.create`) + a text button "Todoist ya da TickTick'ten taşı" (→ `/settings/import`, §37). Otherwise "Bugünlük bu kadar" / "Açık görevin kalmadı." with a check circle. Unknown reads as done. Neither shows before the first pull of every workspace in scope has landed (`firstPullPendingProvider`): still placeholder rows announced "Görevlerin getiriliyor…" instead, at most `kFirstPullWait` (10 s), then the empty replica is trusted. | "Her şey tamam" and a beach umbrella were said to somebody who had never added a task (U-28); "Henüz görev yok" flashed for 2 s at a 41-task account on a cold sync (polish 2 R-06). |
+| F3 | **Two empty Homes:** no task of any status in scope (`hasAnyTaskProvider`) → "Henüz görev yok" / "İlk ne ekleyelim? Birini seç ya da yukarıdaki kutuya yaz." + **three equal tonal tiles** (ADR-0074), each opening a real creation and saving nothing: **Görev** fills the quick-add field with "yarın 15:00 diş hekimi #sağlık" and focuses it (typed text stays), **Alarm** opens the new-task form with the urgent alarm on and the time two minutes ahead, **Not** opens an empty note. Side by side, icon over word, radius `m`; above 1.3× text full-width rows. Görev needs `tasks.create`, Alarm also `alarms.create_urgent`, Not `notes.create`; with none, "Yukarıdaki kutuya yazarak ilk görevini ekle." and no tile. No skip button, the choice is not stored. Then a text button "Todoist ya da TickTick'ten taşı" (→ `/settings/import`, §37). Otherwise "Bugünlük bu kadar" / "Açık görevin kalmadı." with a check circle. Unknown reads as done. Neither shows before the first pull of every workspace in scope has landed (`firstPullPendingProvider`): still placeholder rows announced "Görevlerin getiriliyor…" instead, at most `kFirstPullWait` (10 s), then the empty replica is trusted. | "Her şey tamam" and a beach umbrella were said to somebody who had never added a task (U-28); "Henüz görev yok" flashed for 2 s at a 41-task account on a cold sync (polish 2 R-06). One button into an empty field left the first task to be invented and never mentioned alarms or notes (OPH-501). |
 | F4 | **The tour waits for what it points at and follows it** (R-01): auto-start waits (≤ 3 s) for Home's field to be laid out; the spotlight is re-measured after every frame, so a banner that arrives above the field moves the spotlight with it; an anchor leaves the registry when it is deactivated. Until the first "İleri" the script follows late answers (AI status, the service desk), so a cold start does not lose the voice or Talepler step. | First run: a red "inactive element" screen on 2/2 devices, step 1 framed the alarm banner, and the step count depended on which answer came first. |
-| K1 | `test/features/onboarding/tour_test.dart`, `test/features/home/home_empty_test.dart`. | Kabul of OPH-404. |
+| K1 | `test/features/onboarding/tour_test.dart`, `test/features/home/home_empty_test.dart`. | Kabul of OPH-404, OPH-501. |
 
 ## 51. The desktop: rail everywhere, the detail pane, keys (OPH-405)
 

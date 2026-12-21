@@ -23,6 +23,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// recomputes from `DateTime.now()` rather than from the previous value.
 DateTime awStartOfDay(DateTime now) => DateTime(now.year, now.month, now.day);
 
+/// The Monday [day]'s week starts on: every week the app draws or counts is
+/// Monday-first. Calendar arithmetic, so a clock change cannot move it.
+DateTime awStartOfWeek(DateTime day) =>
+    DateTime(day.year, day.month, day.day - (day.weekday - DateTime.monday));
+
 /// Injectable clock so tests can drive the boundary without waiting for
 /// real midnight (the OPH-143 "fake clock" idiom).
 final nowProvider = Provider<DateTime Function()>((_) => DateTime.now);

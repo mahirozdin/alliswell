@@ -1,6 +1,7 @@
 import '../../core/list_sort.dart';
 import '../../i18n/i18n.dart';
 import '../calendar/data/external_event.dart';
+import '../tasks/data/completed_counts.dart';
 import '../tasks/data/task.dart';
 import '../tasks/data/task_sort.dart';
 import '../tasks/data/task_when.dart';
@@ -66,6 +67,7 @@ class HomeGroup {
     required this.items,
     required this.dimmed,
     this.day,
+    this.doneToday = 0,
   });
 
   final HomeBucket bucket;
@@ -77,6 +79,10 @@ class HomeGroup {
   /// The calendar day this group covers, for buckets that are split per day
   /// (OPH-307). Null for the buckets that are one heap by design.
   final DateTime? day;
+
+  /// How many tasks were completed today, on Today's group once its plan is
+  /// done (OPH-504, DESIGN §20 C6); 0 everywhere else.
+  final int doneToday;
 
   /// The number the header shows (OPH-394, E-06): what is still owed. Today's
   /// finished work stays visible at the bottom of its group (DESIGN §20 C1),
@@ -213,12 +219,19 @@ List<Task> orderTasks(Iterable<Task> tasks, AwSortState? sort) {
 /// - **An ongoing event belongs to today**, not the day it started: a trip that
 ///   began Monday and runs through Friday is happening NOW. It appears once, at
 ///   the first day it touches that has not passed.
+///
+/// **Today says when its plan is done (OPH-504, DESIGN §20 C6).** [completed]
+/// is what was completed lately, wherever it was filed: a late task finished
+/// today has left the list and still counts. Once no open task is overdue or
+/// on today, Today's group — the selected day's, when that is today — carries
+/// the number, and is there to carry it even without a row of its own.
 List<HomeGroup> groupTasksForHome(
   List<Task> tasks, {
   required DateTime now,
   DateTime? selectedDay,
   List<ExternalEvent> events = const [],
   AwSortState? sort,
+  List<Task> completed = const [],
 }) {
   final today = DateTime(now.year, now.month, now.day);
   final tomorrow = today.add(const Duration(days: 1));
@@ -305,6 +318,26 @@ List<HomeGroup> groupTasksForHome(
 
   final ordered = homeItemOrder(sort);
 
+  // Asked of the tasks, not of the groups: a selected day takes overdue rows
+  // into its own group, and a subtask due today sits inside its parent.
+  final planDone = !tasks.any(
+    (task) =>
+        !task.isCompleted &&
+        ((task.dueAt?.isBefore(now) ?? false) ||
+            taskPlanDay(task, today) == today),
+  );
+  // An empty Home has its own "all caught up".
+  final doneToday = planDone && byBucket.values.any((items) => items.isNotEmpty)
+      ? completedBetween(
+          completed,
+          today,
+          DateTime(today.year, today.month, today.day + 1),
+        )
+      : 0;
+  final todayBucket = selectedDay == today
+      ? HomeBucket.selectedDay
+      : HomeBucket.today;
+
   final order = [
     if (selectedDay != null) HomeBucket.selectedDay,
     HomeBucket.overdue,
@@ -340,7 +373,8 @@ List<HomeGroup> groupTasksForHome(
   final groups = <HomeGroup>[];
   for (final bucket in order) {
     final items = byBucket[bucket]!;
-    if (items.isEmpty) continue;
+    final done = bucket == todayBucket ? doneToday : 0;
+    if (items.isEmpty && done == 0) continue;
     items.sort(ordered);
 
     // OPH-307 — "This week" is one heading per day, because the report was
@@ -355,7 +389,12 @@ List<HomeGroup> groupTasksForHome(
     // reason: the order, the horizon and the recession rule are untouched.
     if (bucket != HomeBucket.thisWeek) {
       groups.add(
-        HomeGroup(bucket: bucket, items: items, dimmed: dimmedFor(bucket)),
+        HomeGroup(
+          bucket: bucket,
+          items: items,
+          dimmed: dimmedFor(bucket),
+          doneToday: done,
+        ),
       );
       continue;
     }

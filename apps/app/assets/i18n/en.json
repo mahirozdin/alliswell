@@ -352,6 +352,8 @@
   "home": {
     "allCaughtUp": "All caught up",
     "allCaughtUpBody": "Nothing left open.",
+    "dayDoneOne": "Today's plan is done · {n} task",
+    "dayDoneOther": "Today's plan is done · {n} tasks",
     "quickAddHint": "Add a task… e.g. tomorrow 3pm #work",
     "quickAddForDay": "Quick add for {date}…",
     "added": "Added: {title} · {when}",
@@ -377,7 +379,11 @@
     "searchEmptyBody": "Nothing matches “{query}”.",
     "firstRunTitle": "No tasks yet",
     "firstRunBody": "Type in the box above to add your first task.",
-    "firstRunAdd": "Add your first task",
+    "firstRunAsk": "What should we add first? Pick one, or type in the box above.",
+    "firstRunTask": "Task",
+    "firstRunAlarm": "Alarm",
+    "firstRunNote": "Note",
+    "firstRunTaskExample": "tomorrow 3pm dentist #health",
     "firstRunImport": "Move in from Todoist or TickTick",
     "firstSyncLoading": "Loading your tasks…",
     "quickAddHintShort": "Add a task"
@@ -1290,6 +1296,7 @@
   "completed": {
     "title": "Completed",
     "sub": "Everything you have finished",
+    "weeks": "This week {n} · last week {m}",
     "scope": "Completed tasks, newest first — by the task’s own date when it has one, otherwise by when you finished it.",
     "emptyTitle": "Nothing completed yet",
     "emptyBody": "Tasks you finish show up here, newest first.",
