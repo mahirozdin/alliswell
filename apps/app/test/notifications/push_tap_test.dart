@@ -16,9 +16,12 @@ import 'package:alliswell/src/features/auth/data/token_storage.dart';
 import 'package:alliswell/src/features/auth/providers.dart';
 import 'package:alliswell/src/features/devices/providers.dart';
 import 'package:alliswell/src/i18n/i18n.dart';
+import 'package:alliswell/src/notifications/alarm_log.dart';
 import 'package:alliswell/src/notifications/gateway.dart';
 import 'package:alliswell/src/notifications/gateway_local.dart';
+import 'package:alliswell/src/notifications/providers.dart';
 import 'package:alliswell/src/router.dart';
+import 'package:alliswell/src/sync/providers.dart';
 
 import '../features/auth/test_support.dart';
 import '../features/projects/fake_api.dart';
@@ -66,6 +69,27 @@ class _Fcm implements FirebaseMessaging {
       throw UnimplementedError('unexpected ${invocation.memberName}');
 }
 
+/// A log that takes its time, like the first write into a cold database.
+class _SlowLog extends AlarmLog {
+  _SlowLog(super.db);
+
+  @override
+  Future<void> record({
+    required String event,
+    required String lane,
+    String? kind,
+    int? slotIndex,
+    bool urgent = false,
+    String? sound,
+    String? level,
+    DateTime? fireAt,
+    String? taskId,
+    String? reminderId,
+    String? detail,
+    DateTime? at,
+  }) => Future<void>.delayed(const Duration(milliseconds: 300));
+}
+
 RemoteMessage _push(Map<String, dynamic> data, {String id = 'm1'}) =>
     RemoteMessage(messageId: id, data: data);
 
@@ -85,6 +109,7 @@ void main() {
     WidgetTester tester, {
     required bool signedIn,
     RemoteMessage? launchedBy,
+    bool slowLog = false,
   }) async {
     tester.view.physicalSize = const Size(1280, 900);
     tester.view.devicePixelRatio = 1;
@@ -106,6 +131,10 @@ void main() {
               platformId: 'android',
             ),
           ),
+          if (slowLog)
+            alarmLogProvider.overrideWith(
+              (ref) => _SlowLog(ref.watch(databaseProvider)),
+            ),
           secretStoreProvider.overrideWithValue(store),
           authApiProvider.overrideWith(
             (ref) => AuthApi(
@@ -150,6 +179,21 @@ void main() {
     expect(stack(container).where((l) => l == '/tasks/$_task'), hasLength(1));
   });
 
+  // A stored setting that differs from its default arrives after the first
+  // build and rebuilds the scheduler while it is handling the launch tap.
+  testWidgets('cold start with private notifications on: the tap is not lost', (
+    tester,
+  ) async {
+    await localKv.set('notification_privacy', 'true');
+    final container = await pumpApp(
+      tester,
+      signedIn: true,
+      launchedBy: _push({'taskId': _task}),
+    );
+    expect(container.read(notificationPrivacyProvider), isTrue);
+    expect(stack(container).where((l) => l == '/tasks/$_task'), hasLength(1));
+  });
+
   testWidgets('cold start, signed out: the task opens after the sign-in', (
     tester,
   ) async {
@@ -165,6 +209,18 @@ void main() {
           .read(authControllerProvider.notifier)
           .login(email: 'mahir@example.com', password: 'correct horse battery'),
     );
+    await tester.pumpAndSettle();
+    expect(stack(container).where((l) => l == '/tasks/$_task'), hasLength(1));
+  });
+
+  testWidgets('a setting changed while the tap is handled: still opens', (
+    tester,
+  ) async {
+    final container = await pumpApp(tester, signedIn: true, slowLog: true);
+    opened.add(_push({'taskId': _task}));
+    await container.read(notificationPrivacyProvider.notifier).set(true);
+    await tester.pump(); // the rebuild
+    await tester.pump(const Duration(seconds: 1)); // the log write
     await tester.pumpAndSettle();
     expect(stack(container).where((l) => l == '/tasks/$_task'), hasLength(1));
   });

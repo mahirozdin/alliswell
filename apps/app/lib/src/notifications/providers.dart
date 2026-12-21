@@ -564,18 +564,24 @@ final notificationSchedulerProvider = Provider.autoDispose<NotificationScheduler
   // a pass must not judge the native alarm by the list from before the write
   // (OPH-454).
   late final NotificationScheduler scheduler;
-  Future<bool> onEvent(NotificationEvent event) => handleNotificationEvent(
-    event,
-    tasks: ref.read(taskStoreProvider),
-    reminders: ref.read(reminderStoreProvider),
-    // Home is the shell itself: pushed, it would be a second one on top.
-    navigate: (location) => location == AppSection.home.path
-        ? ref.read(routerProvider).go(location)
-        : ref.read(routerProvider).push(location),
-    log: ref.read(alarmLogProvider),
-    db: db,
-    onCommitted: (eventId) => scheduler.noteEventApplied(eventId),
-  );
+  Future<bool> onEvent(NotificationEvent event) {
+    // Read before anything is awaited: a stored setting arriving rebuilds this
+    // provider in the first moments of a launch, and `ref` is dead after it.
+    final router = ref.read(routerProvider);
+    return handleNotificationEvent(
+      event,
+      tasks: ref.read(taskStoreProvider),
+      reminders: ref.read(reminderStoreProvider),
+      // Home is the shell itself: pushed, it would be a second one on top.
+      navigate: (location) => location == AppSection.home.path
+          ? router.go(location)
+          : router.push(location),
+      log: ref.read(alarmLogProvider),
+      db: db,
+      onCommitted: (eventId) => scheduler.noteEventApplied(eventId),
+    );
+  }
+
   final pump = AlarmKitActionPump(
     host: alarmKit,
     apply: onEvent,

@@ -109,7 +109,10 @@ class LocalNotificationsGateway implements NotificationsGateway {
 
   /// Serialises the read-modify-write of [kUrgentPayloadsKey].
   Future<void> _kvTail = Future<void>.value();
-  final _events = StreamController<NotificationEvent>.broadcast();
+
+  /// Synchronous, so "somebody is listening" in [emit] means they got it: a
+  /// rebuilt scheduler can cancel before a microtask would deliver.
+  final _events = StreamController<NotificationEvent>.broadcast(sync: true);
   bool _initialized = false;
 
   /// Responses that arrived before anyone was listening (OPH-214).
@@ -142,9 +145,8 @@ class LocalNotificationsGateway implements NotificationsGateway {
       // Microtask: the subscription is not wired up until this callback
       // returns, so emitting synchronously would still hit nobody.
       scheduleMicrotask(() {
-        for (final event in queued) {
-          if (!_events.isClosed) _events.add(event);
-        }
+        // `emit`, not `add`: that listener may be gone again by now.
+        queued.forEach(emit);
       });
     };
     return _events.stream;

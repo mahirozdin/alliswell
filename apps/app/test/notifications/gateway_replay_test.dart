@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:alliswell/src/notifications/gateway.dart';
@@ -76,4 +78,20 @@ void main() {
     expect(first, isEmpty);
     expect(second, hasLength(1));
   });
+
+  // A stored setting rebuilds the scheduler right after its first build.
+  test(
+    'a listener gone before the backlog reached it does not take it along',
+    () async {
+      final gateway = LocalNotificationsGateway();
+      gateway.emit(const NotificationEvent(payload: '{"taskId":"T1"}'));
+      final received = <NotificationEvent>[];
+      final first = gateway.events.listen(received.add);
+      scheduleMicrotask(() => unawaited(first.cancel()));
+      await Future<void>.delayed(Duration.zero);
+      gateway.events.listen(received.add);
+      await Future<void>.delayed(Duration.zero);
+      expect(received, hasLength(1));
+    },
+  );
 }
