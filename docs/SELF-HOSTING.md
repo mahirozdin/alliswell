@@ -201,6 +201,10 @@ Three things have to survive, and only one of them is the database.
 | **The objects** | your S3 bucket / `storage` volume | Every attachment; the rows that name them survive and point at nothing |
 | **The keys in `.env`** | `.env` | Explained below, and it is the one people miss |
 
+Settings ▸ Data ▸ "Export everything" is not this backup: it is one person's own copy of their
+tasks, projects, tags and notes, made on their device, with no attachments and no way to restore
+a server from it.
+
 ### Take a backup
 
 ```bash

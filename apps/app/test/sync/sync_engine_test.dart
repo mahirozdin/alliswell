@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:drift/drift.dart' hide isNull, isNotNull;
@@ -71,6 +72,23 @@ Map<String, dynamic> noteSnapshot(
   'updatedAt': '2026-07-14T10:00:00.000Z',
   'links': links,
 };
+
+/// Holds every pull until [gate] opens.
+class _GatedSyncApi extends FakeSyncApi {
+  _GatedSyncApi(this.gate);
+
+  final Future<void> gate;
+
+  @override
+  Future<SyncPullPage> pull(
+    String workspaceId, {
+    required int sinceRevision,
+    int? limit,
+  }) async {
+    await gate;
+    return super.pull(workspaceId, sinceRevision: sinceRevision, limit: limit);
+  }
+}
 
 /// Scriptable stand-in for the sync endpoints.
 class FakeSyncApi implements SyncApi {
@@ -481,6 +499,35 @@ void main() {
       final parked = await db.select(db.rejectedMutations).getSingle();
       expect(parked.errorCode, 'SYNC_INVALID_VALUE');
     });
+  });
+
+  // OPH-506: the account export reads the replica right after, and the first
+  // page of a first pull already stamps `lastPulledAt`.
+  test('converge waits for the round in flight, where syncNow answers at '
+      'once', () async {
+    final gate = Completer<void>();
+    final slow = _GatedSyncApi(gate.future);
+    final waiting = SyncEngine(db: db, api: slow, workspaceId: ws);
+    addTearDown(waiting.dispose);
+    unawaited(waiting.syncNow());
+    await pumpEventQueue();
+
+    var done = false;
+    final converged = waiting.converge().whenComplete(() => done = true);
+    expect(await waiting.syncNow(), isTrue);
+    await pumpEventQueue();
+    expect(done, isFalse, reason: 'the first round is still out');
+
+    gate.complete();
+    expect(await converged, isTrue);
+    expect(waiting.isStopped, isFalse);
+  });
+
+  test('converge says so when the server does not answer', () async {
+    api.failNetwork = true;
+    final offline = SyncEngine(db: db, api: api, workspaceId: ws);
+    addTearDown(offline.dispose);
+    expect(await offline.converge(), isFalse);
   });
 
   group('outbox push (OPH-055)', () {

@@ -58,18 +58,31 @@ final notePdfFontsProvider = FutureProvider<NotePdfFonts>((ref) async {
   );
 });
 
+/// What the way out needs to know about a file, whatever is in it — a note, or
+/// the account export (OPH-506).
+abstract interface class ExportFormat {
+  String get extension;
+  String get mimeType;
+
+  /// The localized name the sheet uses.
+  String get label;
+}
+
 /// The file types a note exports to.
-enum NoteExportFormat {
+enum NoteExportFormat implements ExportFormat {
   pdf('pdf', 'application/pdf'),
   md('md', markdownMimeType),
   docx('docx', docxMimeType);
 
   const NoteExportFormat(this.extension, this.mimeType);
 
+  @override
   final String extension;
+  @override
   final String mimeType;
 
   /// The localized name the progress dialog and the sheet use.
+  @override
   String get label => switch (this) {
     NoteExportFormat.pdf => 'note.exportFormatPdf'.tr(),
     NoteExportFormat.md => 'note.exportFormatMd'.tr(),
@@ -85,7 +98,7 @@ class NoteFileSink {
   /// Whether this platform can hand a [format] file to a share sheet. A PDF
   /// goes through `printing`, which can everywhere; anything else goes through
   /// `share_plus`, whose Linux build cannot share a file at all.
-  bool canShare(NoteExportFormat format) =>
+  bool canShare(ExportFormat format) =>
       format == NoteExportFormat.pdf ||
       kIsWeb ||
       defaultTargetPlatform != TargetPlatform.linux;
@@ -98,7 +111,7 @@ class NoteFileSink {
   Future<void> share(
     Uint8List bytes,
     String filename,
-    NoteExportFormat format,
+    ExportFormat format,
   ) async {
     if (format == NoteExportFormat.pdf) {
       await Printing.sharePdf(bytes: bytes, filename: filename);
@@ -124,7 +137,7 @@ class NoteFileSink {
   Future<String?> saveToFiles(
     Uint8List bytes,
     String filename,
-    NoteExportFormat format,
+    ExportFormat format,
   ) => FilePicker.saveFile(
     fileName: filename,
     bytes: bytes,
@@ -277,10 +290,11 @@ Future<void> exportNote(
   if (!context.mounted) return;
   await showAwSheet<void>(
     context,
-    builder: (_) => _ExportReadySheet(
+    builder: (_) => ExportReadySheet(
       bytes: bytes,
       filename: noteFileName(title, format.extension),
       format: format,
+      failedMessage: 'note.exportFailed'.tr(),
     ),
   );
 }
@@ -378,11 +392,15 @@ class _ExportingDialog extends StatelessWidget {
   );
 }
 
-class _ExportReadySheet extends ConsumerWidget {
-  const _ExportReadySheet({
+/// The ways out of a finished file (DESIGN §27 E3).
+class ExportReadySheet extends ConsumerWidget {
+  const ExportReadySheet({
+    super.key,
     required this.bytes,
     required this.filename,
     required this.format,
+    required this.failedMessage,
+    this.notice,
   });
 
   final Uint8List bytes;
@@ -390,7 +408,13 @@ class _ExportReadySheet extends ConsumerWidget {
 
   /// Decides what the sheet offers: Print exists only for a PDF, and Share
   /// only where this platform can share a file of this type.
-  final NoteExportFormat format;
+  final ExportFormat format;
+
+  /// Said when handing the file over fails.
+  final String failedMessage;
+
+  /// What the file does not hold, where there is something to say.
+  final String? notice;
 
   Future<void> _run(
     BuildContext context,
@@ -402,7 +426,7 @@ class _ExportReadySheet extends ConsumerWidget {
     try {
       await action();
     } on Object {
-      messenger.showSnackBar(SnackBar(content: Text('note.exportFailed'.tr())));
+      messenger.showSnackBar(SnackBar(content: Text(failedMessage)));
       return;
     }
     if (navigator.canPop()) navigator.pop();
@@ -447,6 +471,15 @@ class _ExportReadySheet extends ConsumerWidget {
                 ),
               ),
             ),
+            if (notice case final notice?)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(
+                  notice,
+                  key: const Key('export-notice'),
+                  style: theme.textTheme.bodyMedium,
+                ),
+              ),
             if (kIsWeb)
               _ExportAction(
                 actionKey: const Key('note-export-download'),

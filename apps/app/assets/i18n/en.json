@@ -243,7 +243,7 @@
       "developer": "API access and management",
       "developerSub": "API keys and documentation",
       "data": "Data",
-      "dataSub": "Import, completed work, share log",
+      "dataSub": "Import, export, completed work, share log",
       "account": "Account",
       "team": "Team",
       "teamSub": "Settings, members and invitations",
@@ -4484,6 +4484,24 @@
       "offline": "Could not reach the server. Importing needs a connection.",
       "read": "This file could not be read."
     }
+  },
+  "export": {
+    "title": "Export everything",
+    "sub": "All your workspaces in one zip file",
+    "intro": "One zip file, made on this device from what is already on it. Nothing is sent anywhere.",
+    "contents": "What is in it",
+    "tasks": "Tasks, as JSON and as a table a spreadsheet opens (CSV)",
+    "projects": "Projects and tags, as JSON",
+    "notes": "Notes, one Markdown file each",
+    "attachments": "Attached files and pictures are not in it. Download the ones you need from their task, note or project.",
+    "action": "Create zip file",
+    "working": "Collecting your data…",
+    "formatZip": "Zip file",
+    "failed": "Couldn't make the export. Please try again.",
+    "notReady": "Your data has not reached this device yet. Check your connection and try again.",
+    "stale": "The server could not be reached. The file holds what this device last received.",
+    "missing": "Not in the file, because it has not reached this device yet: {names}",
+    "readme": "AllisWell export\n{date}\n\nOne folder per workspace:\n{folders}\n\nIn each folder:\n- tasks.json: every task with its checklist, tags and repeat rule\n- tasks.csv: the same tasks as a table (UTF-8, comma separated)\n- projects.json and tags.json: the projects and tags the tasks point to by id\n- notes: one Markdown file per note, archived notes too\n\nTimes in tasks.json and tasks.csv are in UTC (ISO 8601).\nA table cell that starts with =, +, - or @ has an apostrophe in front, so that a spreadsheet does not run it as a formula.\nAttached files and pictures are not included; a picture in a note stays a link.\n"
   },
   "capture": {
     "added": "Added: {title} · {due}",

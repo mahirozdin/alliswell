@@ -945,6 +945,14 @@ class SettingsDataScreen extends StatelessWidget {
               trailing: const Icon(Icons.chevron_right),
               onTap: () => context.push('/settings/import'),
             ),
+            ListTile(
+              key: const Key('settings-export'),
+              leading: const Icon(Icons.folder_zip_outlined),
+              title: Text('export.title'.tr()),
+              subtitle: Text('export.sub'.tr()),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push('/settings/export'),
+            ),
             // OPH-186 (DESIGN §20 C4): the archive of finished work. Home
             // keeps today's; everything older lives here.
             ListTile(

@@ -216,6 +216,16 @@ class SyncEngine {
   /// R4). Every background caller keeps ignoring it.
   Future<bool> syncNow() => _zone.run(_syncRound);
 
+  /// [syncNow] for a caller that needs the replica caught up before it reads
+  /// it (the account export, OPH-506): a round already in flight is waited
+  /// for, where [syncNow] queues a follow-up and answers at once.
+  Future<bool> converge() async {
+    while (_running) {
+      await _idle!.future;
+    }
+    return syncNow();
+  }
+
   Future<bool> _syncRound() async {
     // Being torn down (workspace switch / sign-out) is not a failure.
     if (_stopped) return true;
