@@ -13,6 +13,7 @@ import '../features/devices/providers.dart';
 import '../features/tasks/providers.dart';
 import '../i18n/i18n.dart';
 import '../router.dart';
+import '../sections.dart';
 import '../sync/db/database.dart';
 import '../sync/providers.dart';
 import 'actions.dart';
@@ -448,6 +449,20 @@ final alarmSupportProvider = FutureProvider.autoDispose<AlarmSupport>((
   }
 });
 
+/// Taps on the server's visible push, into the queue the local notifications
+/// use (OPH-503): they wait there for a signed-in shell, so a cold start and a
+/// signed-out phone both land on the task. Watched by the app root, because a
+/// tap on the sign-in screen has no shell to hear it.
+final pushTapsProvider = Provider<void>((ref) {
+  final taps = ref
+      .watch(pushMessagingProvider)
+      .listenTaps(
+        (data) =>
+            ref.read(notificationsGatewayProvider).emit(pushTapEvent(data)),
+      );
+  if (taps != null) ref.onDispose(taps.cancel);
+});
+
 /// The gate's answer as the alarm paths use it: the stored state once read
 /// (kept through a re-read), [RingsUrgentHere.unknown] if it cannot be read —
 /// never ring on a guess — and null while the first read is in flight.
@@ -553,7 +568,10 @@ final notificationSchedulerProvider = Provider.autoDispose<NotificationScheduler
     event,
     tasks: ref.read(taskStoreProvider),
     reminders: ref.read(reminderStoreProvider),
-    navigate: (location) => ref.read(routerProvider).push(location),
+    // Home is the shell itself: pushed, it would be a second one on top.
+    navigate: (location) => location == AppSection.home.path
+        ? ref.read(routerProvider).go(location)
+        : ref.read(routerProvider).push(location),
     log: ref.read(alarmLogProvider),
     db: db,
     onCommitted: (eventId) => scheduler.noteEventApplied(eventId),

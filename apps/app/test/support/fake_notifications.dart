@@ -119,6 +119,7 @@ class FakeNotificationsGateway implements NotificationsGateway {
   @override
   Stream<NotificationEvent> get events => _events.stream;
 
+  @override
   void emit(NotificationEvent event) => _events.add(event);
 }
 

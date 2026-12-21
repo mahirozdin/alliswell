@@ -152,7 +152,7 @@ class NotificationEvent {
   /// computed from [pressedAtMs].
   final String? preset;
 
-  /// `alarmkit` · `widget` · `inapp` · `notification`.
+  /// `alarmkit` · `widget` · `inapp` · `notification` · `push`.
   final String origin;
 
   /// The alarm-log lane the action is recorded under ([AlarmLogLane]).
@@ -486,6 +486,11 @@ abstract class NotificationsGateway {
 
   /// Taps and action-button presses, foreground-routed.
   Stream<NotificationEvent> get events;
+
+  /// Feeds [events] a tap that reached the app around this gateway's plugin —
+  /// a server push (OPH-503), the service worker's click. The phone gateway
+  /// queues it until somebody listens, like its own.
+  void emit(NotificationEvent event);
 }
 
 /// FNV-1a over the seed string, masked positive — stable across runs and

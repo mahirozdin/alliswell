@@ -34,6 +34,11 @@ class _FakeMessaging implements FirebaseMessaging {
   @override
   Future<void> deleteToken() async => deletes += 1;
 
+  RemoteMessage? initial;
+
+  @override
+  Future<RemoteMessage?> getInitialMessage() async => initial;
+
   /// Nothing else is reached; if something is, the test should say so loudly
   /// rather than quietly returning null.
   @override
@@ -134,5 +139,59 @@ void main() {
     // The row may outlive the request; a deleted token cannot be sent to
     // whatever the server still believes.
     expect(plugin.deletes, 1);
+  });
+
+  // ── OPH-503: the tap on a visible push ──────────────────────────────────
+  group('taps', () {
+    late _FakeMessaging plugin;
+    late StreamController<RemoteMessage> opened;
+
+    setUp(() {
+      plugin = _FakeMessaging();
+      opened = StreamController<RemoteMessage>.broadcast(sync: true);
+    });
+    tearDown(() => opened.close());
+
+    AwPushMessaging build({bool configured = true}) => AwPushMessaging(
+      plugin: plugin,
+      opened: opened.stream,
+      isWeb: false,
+      isConfigured: () => configured,
+      platformId: 'android',
+    );
+
+    test('the one that launched the app, then each later one', () async {
+      plugin.initial = const RemoteMessage(
+        messageId: 'm1',
+        data: {'taskId': 'A'},
+      );
+      final taps = <Object?>[];
+      final sub = build().listenTaps((data) => taps.add(data['taskId']));
+      addTearDown(() => sub?.cancel());
+      await Future<void>.delayed(Duration.zero);
+      opened.add(const RemoteMessage(messageId: 'm2', data: {'taskId': 'B'}));
+      expect(taps, ['A', 'B']);
+    });
+
+    test('one tap reported on both channels counts once', () async {
+      // Android's plugin does this: `onNewIntent` announces the message and
+      // also keeps it for `getInitialMessage`.
+      const message = RemoteMessage(messageId: 'm1', data: {'taskId': 'A'});
+      plugin.initial = message;
+      final taps = <Object?>[];
+      final sub = build().listenTaps((data) => taps.add(data['taskId']));
+      addTearDown(() => sub?.cancel());
+      opened.add(message);
+      await Future<void>.delayed(Duration.zero);
+      expect(taps, ['A']);
+    });
+
+    test('a build with no Firebase config listens to nothing', () {
+      expect(
+        build(configured: false).listenTaps((_) => fail('no source')),
+        isNull,
+      );
+      expect(opened.hasListener, isFalse);
+    });
   });
 }

@@ -296,6 +296,7 @@ class WebNotificationsGateway implements NotificationsGateway {
 
   /// Feeds a tap that reached us from the service worker. Wiring the message
   /// channel is OPH-314's half; the seam is here so that lands as one line.
+  @override
   void emit(NotificationEvent event) {
     if (!_events.isClosed) _events.add(event);
   }

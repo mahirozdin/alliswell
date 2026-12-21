@@ -463,7 +463,7 @@ category `aw_urgent`, `userInfo` carrying the keys `flutter_local_notifications`
 notifications with (confirm against the plugin version in `pubspec.lock`) and `payload` =
 `{"taskId": first, "taskIds": [...], "eventId": ...}`, so its buttons reach the same Dart handler; that
 receipt-less handler applies a button to every id in `taskIds` (one snooze target for the group;
-`acknowledge` = each member's urgent reminder due by the tap), and a plain tap opens the first.
+`acknowledge` = each member's urgent reminder due by the tap), and a plain tap opens Home when there are several (§2h).
 (7) Each failing stage → `aw.alarmkit.failures`. (8) Enqueue the `snooze` event (`untilMs = T`,
 `occurrenceFireAtMs = fireAtMs`, `alarmId`, `newId`, both outcomes). The `native` ledger record is
 published **before** the schedule in (4), with `pendingUntilMs = now + 60 s` — the daemon can list
@@ -664,6 +664,21 @@ cold-start queue need that, a permission does not) and reads the AlarmKit grant.
 - **Web.** Chrome shows its prompt at the first alarm; Safari and Firefox only from inside a tap,
   so there the ask passes unseen and the Home strip's "Allow" button is that tap.
 - A background turn (`applyOnce`) never asks.
+
+## 2h. Where a tap goes (OPH-503)
+
+| Tapped | Opens |
+| --- | --- |
+| A notification of one task | `/tasks/<id>` |
+| A group of several tasks (one urgent minute, or a grouped fallback) | Home, which lists them — not the first task of the group |
+| The server's visible push | The task in its `taskId`; Home when the id is missing or not a ULID |
+
+The push says which row, never what it holds (I-13), and what comes back from a provider is
+untrusted like a URL: only a real id becomes a route. `pushTapsProvider` (watched by the app
+root) reads `onMessageOpenedApp` and `getInitialMessage`, counts a message once even when both
+report it, and feeds the local gateway's queue. The queue waits for a signed-in shell, so a
+phone launched by the tap while signed out opens the task after the sign-in. Android and Apple
+only: a browser's click comes from the service worker.
 
 ## 3. Other platforms
 
