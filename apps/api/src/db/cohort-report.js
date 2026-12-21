@@ -259,7 +259,7 @@ const COVERED_BY = [
   ['activeWeek2', ['activeWeek1', 'cameBack']],
   ['activeWeek4', ['activeWeek1', 'cameBack']],
   ['activeWeek4', ['activeWeek2', 'cameBack']],
-  ...Object.keys(SETTLES_AFTER_MS).map((key) => [key, SURFACES]),
+  ...[...Object.keys(SETTLES_AFTER_MS), 'silencedAlarms'].map((key) => [key, SURFACES]),
 ];
 
 /**
@@ -284,22 +284,33 @@ export function disclose(size, counts) {
   }
 
   // A breakdown with a single small cell gives it away to whoever knows the
-  // whole, so its next smallest cell goes too.
+  // whole, so its next smallest cell goes too. That one is no bigger than the
+  // smallest still printed, which is a limit the rules below must reckon with.
+  const ceiling = {};
   for (const group of [SURFACES, PLATFORMS]) {
     const some = group.filter((key) => counts[key] > 0 && state[key] !== 'open');
     if (some.filter((key) => state[key] === 'few').length !== 1) continue;
     if (some.some((key) => state[key] === 'most')) continue;
-    const next = some
+    const [next, shown] = some
       .filter((key) => state[key] === 'exact')
-      .sort((a, b) => counts[a] - counts[b])[0];
-    if (next) state[next] = 'withheld';
+      .sort((a, b) => counts[a] - counts[b]);
+    if (!next) continue;
+    state[next] = 'withheld';
+    if (shown) ceiling[next] = counts[shown] - (group.indexOf(shown) < group.indexOf(next) ? 1 : 0);
   }
 
   const atMost = (key) =>
-    ({ few: MOST_HIDDEN, most: size - 1, withheld: size, exact: counts[key] })[state[key]] ??
-    Infinity;
+    ({
+      few: MOST_HIDDEN,
+      most: size - 1,
+      withheld: ceiling[key] ?? size,
+      exact: counts[key],
+    })[state[key]] ?? Infinity;
   for (const [whole, parts] of COVERED_BY) {
-    const least = { most: size - MOST_HIDDEN, exact: counts[whole] }[state[whole]] ?? 0;
+    if (!(counts[whole] >= SMALLEST_SHOWN) || state[whole] === 'open') continue;
+    // Everybody and all but a few go together: were only one of them withheld,
+    // the `*` itself would say which it is.
+    const least = size - counts[whole] < SMALLEST_SHOWN ? size : counts[whole];
     const others = (part) =>
       parts.filter((key) => key !== part).reduce((sum, key) => sum + atMost(key), 0);
     if (parts.some((part) => state[part] === 'few' && least - others(part) > 1)) {

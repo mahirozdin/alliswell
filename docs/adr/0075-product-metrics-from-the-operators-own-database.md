@@ -37,12 +37,14 @@ made, when a task was completed, which door wrote it.
 3. **Groups only.** No id, name or address is printed, and a group of one to four people never is:
    `<5` when the cell is that small, `>N` when the rest of the cohort is (size minus cell would
    name it), `*` when a cell is large enough but subtracting it would pin a `<5`: the next smallest
-   cell of a platform or door breakdown with one small cell, and a period that another two cover
-   (active in week 4 but not in week 2 *is* coming back). **There is no "all weeks" row**, because
+   cell of a platform or door breakdown with one small cell, and a column that others cover (active
+   in week 4 but not in week 2 *is* coming back; whoever did anything, or has a task to silence,
+   came through a door). **There is no "all weeks" row**, because
    a total beside one hidden week is that week.
 4. **Unknown is not zero.** A cell is `—` until everybody in the week has lived through its period.
-   *Deletion pending* turns to `—` again once every such account would already be purged: from then
-   on it could only say 0.
+   Silenced alarms, deletion pending, doors and platforms say how things stand now, from the end of
+   the sign-up week on. *Deletion pending* turns to `—` again once every such account would already
+   be purged: from then on it could only say 0.
 5. **I-12:** neither MCP nor REST gets it. It describes the people on a server, not one person's
    data, and belongs to whoever holds the database.
 6. **The official builds' Analytics (OPH-508)** answers only what the database cannot see. A build
@@ -70,8 +72,9 @@ made, when a task was completed, which door wrote it.
   size shrinks. The report says so. Counting them would mean keeping something about people who
   asked to be forgotten.
 - It undercounts rather than guesses: only a task's latest completion is on record, its last editor
-  stands for who completed it, and work done offline is dated when it arrives. Things made through
-  the REST API or the JSON import count as items but show under no door.
+  stands for who completed it, and an item made offline is dated when it arrives. Things made through
+  the REST API or the JSON import count as items but show under no door, and a note imported from a
+  file leaves the import door with its import version (`NOTE_VERSION_PROTECTED_DAYS`, a year).
 - Two small overcounts are accepted: splitting a repeating task ("this and following"), and
   stopping one while keeping its current occurrence, each look like one more item.
 - In a cohort of exactly six, `>4` can only mean five.

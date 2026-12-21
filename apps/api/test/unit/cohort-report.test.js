@@ -134,6 +134,10 @@ describe('small groups stay hidden', () => {
     });
   });
 
+  it('a 0 stays a 0 beside a small door', () => {
+    expect(shown(3, { twoItems24h: 0, app: 1, mcp: 0, import: 0 }).twoItems24h).toBe('0');
+  });
+
   it('a running week is all dashes', () => {
     expect(shown(null, { activeWeek1: null, app: null })).toEqual({
       size: '—',
@@ -170,9 +174,41 @@ describe('small groups stay hidden', () => {
     });
     // Two small doors and eight active people: 4 + 4 is the only way.
     expect(shown(40, { activeWeek1: 8, app: 4, mcp: 4, import: 0 }).activeWeek1).toBe('*');
+    // The withheld door is the next smallest, so at most 5: 14 - 5 - 5 leaves exactly 4.
+    expect(shown(40, { silencedAlarms: 14, app: 5, mcp: 5, import: 4 })).toMatchObject({
+      silencedAlarms: '*',
+      app: '*',
+      mcp: '5 (13%)',
+      import: '<5',
+    });
+    expect(shown(40, { activeWeek1: 15, app: 6, mcp: 5, import: 4 }).activeWeek1).toBe('*');
     // Nothing is pinned here, so nothing extra is hidden.
     expect(shown(40, { activeWeek2: 9, activeWeek4: 9, cameBack: 4 }).activeWeek4).toBe('9 (23%)');
   });
+
+  it.each(['activeWeek1', 'silencedAlarms'])(
+    'no row of %s and two doors fits only one size of a small group',
+    (whole) => {
+      // Whoever did anything came in through a door, so whole <= app + mcp.
+      const pinned = [];
+      for (let size = 5; size <= 16; size += 1) {
+        const possible = new Map();
+        for (let n = 0; n <= size; n += 1)
+          for (let app = 0; app <= size; app += 1)
+            for (let mcp = Math.max(0, n - app); mcp <= size; mcp += 1) {
+              const row = shown(size, { [whole]: n, app, mcp, import: 0 });
+              const key = `${row.size}: ${row[whole]} ${row.app} ${row.mcp}`;
+              if (!possible.has(key)) possible.set(key, { row, app: new Set(), mcp: new Set() });
+              possible.get(key).app.add(app);
+              possible.get(key).mcp.add(mcp);
+            }
+        for (const [key, seen] of possible)
+          for (const door of ['app', 'mcp'])
+            if (seen.row[door] === '<5' && seen[door].size === 1) pinned.push(`${key} (${door})`);
+      }
+      expect(pinned).toEqual([]);
+    },
+  );
 });
 
 describe('the command line', () => {
