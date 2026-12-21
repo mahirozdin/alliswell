@@ -357,6 +357,24 @@ describe('export: tasks (OPH-506)', () => {
     expect((await exportTasks('?limit=201')).statusCode).toBe(400);
   });
 
+  it('a deleted project or tag leaves no id behind that nothing can resolve', async () => {
+    const project = (await post('projects', { name: 'Silinecek' })).json();
+    const kept = (await post('tags', { name: 'kalan' })).json();
+    const dropped = (await post('tags', { name: 'giden' })).json();
+    await post('tasks', { title: 'Öksüz', projectId: project.id, tagIds: [kept.id, dropped.id] });
+    for (const path of [`projects/${project.id}`, `tags/${dropped.id}`]) {
+      const res = await app.inject({
+        method: 'DELETE',
+        url: `/api/v1/${path}`,
+        headers: owner.headers,
+      });
+      expect(res.statusCode).toBe(204);
+    }
+
+    const [task] = (await exportTasks()).json().tasks;
+    expect(task).toMatchObject({ title: 'Öksüz', projectId: null, tagIds: [kept.id] });
+  });
+
   it('another workspace’s member gets nothing but a 403, no session gets a 401', async () => {
     const outsider = await registerUser(app, { email: 'tasks-outsider@example.com' });
     expect((await exportTasks('', outsider.headers)).statusCode).toBe(403);

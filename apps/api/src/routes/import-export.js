@@ -93,7 +93,7 @@ function exportNote(row, links, tagIds) {
 }
 
 /** The export contract for one task (see rule 3 above). */
-function exportTask(row, { tagIds, checklist, series }) {
+function exportTask(row, { projectId, tagIds, checklist, series }) {
   return {
     id: row.id,
     title: row.title,
@@ -101,7 +101,7 @@ function exportTask(row, { tagIds, checklist, series }) {
     status: row.status,
     priority: row.priority,
     colorRgb: row.color_rgb ?? null,
-    projectId: row.project_id ?? null,
+    projectId,
     parentTaskId: row.parent_task_id ?? null,
     tagIds,
     checklist: checklist.map((item) => ({ title: item.title, isDone: Boolean(item.is_done) })),
@@ -277,7 +277,7 @@ export default async function importExportRoutes(app) {
       // Batched for the whole page, like the notes above.
       const ids = rows.map((r) => r.id);
       const seriesIds = [...new Set(rows.map((r) => r.series_id).filter(Boolean))];
-      const [tagRows, checklistRows, seriesRows] = await Promise.all([
+      const [tagRows, checklistRows, seriesRows, liveTags, liveProjects] = await Promise.all([
         ids.length ? app.db('task_tags').whereIn('task_id', ids).select() : [],
         ids.length
           ? app
@@ -291,7 +291,16 @@ export default async function importExportRoutes(app) {
         seriesIds.length
           ? app.db('task_series').whereIn('id', seriesIds).whereNull('deleted_at').select()
           : [],
+        // Deleting a tag or a project leaves its id on the task. The export
+        // names only what the caller can still look up, and import again.
+        app.db('tags').where({ workspace_id: workspaceId }).whereNull('deleted_at').select('id'),
+        app
+          .db('projects')
+          .where({ workspace_id: workspaceId })
+          .whereNull('deleted_at')
+          .select('id'),
       ]);
+      const live = new Set([...liveTags, ...liveProjects].map((r) => r.id));
       const tagsByTask = groupBy(tagRows, 'task_id');
       const checklistByTask = groupBy(checklistRows, 'task_id');
       const seriesById = new Map(seriesRows.map((s) => [s.id, s]));
@@ -299,7 +308,11 @@ export default async function importExportRoutes(app) {
       return {
         tasks: rows.map((row) =>
           exportTask(row, {
-            tagIds: (tagsByTask.get(row.id) ?? []).map((t) => t.tag_id).sort(),
+            projectId: live.has(row.project_id) ? row.project_id : null,
+            tagIds: (tagsByTask.get(row.id) ?? [])
+              .map((t) => t.tag_id)
+              .filter((id) => live.has(id))
+              .sort(),
             checklist: checklistByTask.get(row.id) ?? [],
             series: seriesById.get(row.series_id),
           }),

@@ -215,9 +215,10 @@ curl -s -G "$ALLISWELL_URL/api/v1/workspaces/$WS/export/tasks" \
 The twin of the notes export: the same paging, the same limits, done and
 archived tasks included (`includeArchived=false` leaves the archive out). Each
 task carries its description, status, priority, project, parent task, tags,
-checklist, every date, its repeat rule (`repeat`, `null` for a task that does
+checklist, its dates, its repeat rule (`repeat`, `null` for a task that does
 not repeat) and its timestamps. `projectId` and `tagIds` are ids; the names are
-at `GET /workspaces/:id/projects` and `/tags`.
+at `GET /workspaces/:id/projects` and `/tags`. A deleted project or tag is left
+out.
 
 There is no zip archive in the API: this is JSON, and one note at a time already
 exports as markdown at `/notes/:id/export`. The zip with everything in it is
