@@ -659,6 +659,9 @@ final notificationSchedulerProvider = Provider.autoDispose<NotificationScheduler
       for (final r in await db.select(db.actionReceipts).get()) r.eventId,
     },
   );
+  if (gateway is WebNotificationsGateway) {
+    unawaited(gateway.restoreSubscription());
+  }
   unawaited(scheduler.start());
   ref.onDispose(scheduler.dispose);
   // A team member's device receives the extension's notifications whether or

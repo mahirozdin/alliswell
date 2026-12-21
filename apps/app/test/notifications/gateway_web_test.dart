@@ -150,6 +150,30 @@ void main() {
   });
 
   group('asking the browser', () {
+    // OPH-500: with no alarm nobody asks any more, and a browser that allowed
+    // us long ago must not need one to get its lost subscription back.
+    test('a lost subscription comes back without a prompt', () async {
+      final host = _FakeHost(granted: WebPushPermission.granted);
+      var changed = 0;
+      final gateway = _gatewayFor(host, onChanged: () => changed += 1);
+      unawaited(gateway.restoreSubscription());
+      final support = await gateway.alarmSupport();
+      expect(support.worstProblem, isNull, reason: 'no "finish setup" strip');
+      expect(host.subscribedWithKey, 'server-vapid-key');
+      expect(changed, 1);
+    });
+
+    test('restoring asks nobody and respects "off"', () async {
+      final fresh = _FakeHost();
+      await _gatewayFor(fresh).restoreSubscription();
+      expect(await fresh.permission(), WebPushPermission.prompt);
+      expect(fresh.subscribedWithKey, isNull);
+
+      final off = _FakeHost(granted: WebPushPermission.granted);
+      await _gatewayFor(off, mode: WebAlertMode.off).restoreSubscription();
+      expect(off.subscribedWithKey, isNull);
+    });
+
     test('a granted prompt subscribes and says who to tell', () async {
       final host = _FakeHost();
       var told = 0;

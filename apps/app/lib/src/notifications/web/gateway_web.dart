@@ -137,6 +137,26 @@ class WebNotificationsGateway implements NotificationsGateway {
     return true;
   }
 
+  Future<void>? _restoring;
+
+  /// Subscribes a browser that allowed us and has no subscription any more
+  /// (OPH-500). It opens no prompt, so it does not wait for an alarm: one set
+  /// on the phone reaches this browser only through that subscription. Once
+  /// per session; never throws.
+  Future<void> restoreSubscription() => _restoring ??= _restore();
+
+  Future<void> _restore() async {
+    try {
+      if (!host.isSupported) return;
+      if (await host.permission() != WebPushPermission.granted) return;
+      if (await subscription() != null) return;
+      if (alertMode() == WebAlertMode.off) return; // dropped on purpose
+      await requestPermissions();
+    } on Object {
+      // Offline, or the server would not say: the probe names what is missing.
+    }
+  }
+
   /// Whether this browser plays a sound even for a notification that asked
   /// not to (OPH-316). The setting says so; nothing here can fix it.
   bool get ignoresSilence => host.ignoresSilence;
@@ -176,6 +196,7 @@ class WebNotificationsGateway implements NotificationsGateway {
       );
     }
 
+    await _restoring;
     final permission = await host.permission();
     final granted = permission == WebPushPermission.granted;
     final subscribed = granted && (await subscription()) != null;

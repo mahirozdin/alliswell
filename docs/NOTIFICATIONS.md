@@ -663,6 +663,8 @@ cold-start queue need that, a permission does not) and reads the AlarmKit grant.
   asked again at start (the OS answers at once, silently), and a refusal warns from then on.
 - **Web.** Chrome shows its prompt at the first alarm; Safari and Firefox only from inside a tap,
   so there the ask passes unseen and the Home strip's "Allow" button is that tap.
+  A browser that already allowed us and lost its subscription is subscribed again at start, alarm
+  or not: that opens no prompt.
 - A background turn (`applyOnce`) never asks.
 
 ## 2h. Where a tap goes (OPH-503)
