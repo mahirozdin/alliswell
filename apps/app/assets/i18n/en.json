@@ -183,7 +183,7 @@
     "alarms": {
       "title": "Urgent alarms",
       "checking": "Checking…",
-      "notAsked": "Not asked yet. AllisWell asks when you set your first alarm. Tap to allow it now.",
+      "notAsked": "Not asked yet. AllisWell asks when you set your first alarm, or you can allow it here now.",
       "readyCritical": "Ready — rings even when the phone is on silent.",
       "ready": "Ready — breaks through Sleep and Focus modes. If the mute switch is on, iOS plays no sound.",
       "test": "Test alarm",

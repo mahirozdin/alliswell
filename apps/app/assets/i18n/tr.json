@@ -182,7 +182,7 @@
     "alarms": {
       "title": "Acil alarmlar",
       "checking": "Kontrol ediliyor…",
-      "notAsked": "Henüz sorulmadı. İlk alarmını kurduğunda sorulur. Şimdi izin vermek için dokun.",
+      "notAsked": "Henüz sorulmadı. İlk alarmını kurduğunda sorulur; istersen buradan şimdi de izin verebilirsin.",
       "readyCritical": "Hazır — telefon sessizde bile çalar.",
       "ready": "Hazır — Uyku ve Odak modlarını deler. Sessiz anahtarı açıksa iOS ses çaldırmaz.",
       "test": "Test alarmı",
