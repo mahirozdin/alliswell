@@ -45,6 +45,7 @@ void main() {
                 onToggleCalendar: () => calls.add('calendar'),
                 onSort: (s) => calls.add('sort:${s.encode()}'),
                 onEditColumns: () => calls.add('columns'),
+                onCompleted: () => calls.add('completed'),
               ),
               IconButton(
                 onPressed: () {},

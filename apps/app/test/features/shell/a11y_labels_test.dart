@@ -190,6 +190,7 @@ void main() {
                 onToggleCalendar: () {},
                 onSort: (_) {},
                 onEditColumns: () {},
+                onCompleted: () {},
               ),
             ],
           ),

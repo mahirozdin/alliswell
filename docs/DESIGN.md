@@ -758,7 +758,8 @@ _(Added 2026-07-27. Round 9 #2 — the OPH-103 philosophy taken to its end:
   Below the rail (< 800 px): ⚡ (only while the Quick Access bubble is off), **"View ⌄"**
   (`HomeViewMenuButton`: the current view's glyph + ⌄, tooltip "View", ≥ 48 × 48) and Settings.
   The menu holds List/Board (checked), the calendar's show/hide and the §34 order with "Reverse";
-  on the board, "Edit view" (columns) instead of calendar and order. No magnifier in the bar: the
+  on the board, "Edit view" (columns) instead of calendar and order; on both, "Completed"
+  (§20 C4, OPH-505). No magnifier in the bar: the
   orb beside the tab bar is the one search glyph (ADR-0055). Home's local filter (§12) is a body
   field, `filter_list` glyph and clear (×), the first sliver of `home-scroll`; the list rests one
   field-height down (a short list is padded so it still can), a pull reveals it, and the same pull
@@ -1010,6 +1011,11 @@ bir yerden görmek gibi bişey olabilmeli".)_
   the data is already there, and an archive that needs the network is an archive
   you cannot trust. Its scope is stated above the data (v1: `completed` only),
   the way the alarm log states its own.
+  _Rev. 2026-12-22 (OPH-505): Home's "View ⌄" opens it too (§16 H5), and so does C6.
+  It starts with "This week N · last week M", counted by completion time over the whole
+  replica, not over the loaded pages: local Monday-first weeks, as the calendar draws
+  them; cancelled and reopened tasks are not in it. Two counts, never a percentage,
+  arrow, chart or target._
 - **C5 — The widget agrees with the app.** The same day-long persistence and the
   same muted row apply to the home-screen widget (§8 W6/W9). A task the app shows
   as done today and the widget shows as gone is the contradiction §17 D3 already

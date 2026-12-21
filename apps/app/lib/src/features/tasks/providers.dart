@@ -115,7 +115,8 @@ final completedTasksProvider = StreamProvider.family<List<Task>, int>((
 
 /// Everything completed on or after a local day, late tasks included —
 /// [openTasksProvider] drops those the moment they are done. What Home's
-/// "Today's plan is done" is counted from (OPH-504).
+/// "Today's plan is done" (OPH-504) and Completed's weekly line (OPH-505) are
+/// counted from.
 final completedSinceProvider = StreamProvider.family<List<Task>, DateTime>((
   ref,
   since,

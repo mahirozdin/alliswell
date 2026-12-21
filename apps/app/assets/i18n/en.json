@@ -1295,6 +1295,7 @@
   "completed": {
     "title": "Completed",
     "sub": "Everything you have finished",
+    "weeks": "This week {n} · last week {m}",
     "scope": "Completed tasks, newest first — by the task’s own date when it has one, otherwise by when you finished it.",
     "emptyTitle": "Nothing completed yet",
     "emptyBody": "Tasks you finish show up here, newest first.",

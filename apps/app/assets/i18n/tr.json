@@ -1294,6 +1294,7 @@
   "completed": {
     "title": "Tamamlananlar",
     "sub": "Bitirdiğin her şey",
+    "weeks": "Bu hafta {n} · geçen hafta {m}",
     "scope": "Tamamlanan görevler, yeniden eskiye — görevin kendi tarihi varsa ona, yoksa tamamlanma zamanına göre.",
     "emptyTitle": "Henüz tamamlanan yok",
     "emptyBody": "Bitirdiğin görevler burada, en yeniden en eskiye doğru birikir.",

@@ -664,6 +664,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         onSort: (next) =>
             ref.read(tasksSortProvider.notifier).set(next.encode()),
         onEditColumns: () => showBoardColumnsSheet(context, ref),
+        onCompleted: () => context.push('/settings/completed'),
       ),
     ];
 
