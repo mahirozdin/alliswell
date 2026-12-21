@@ -1014,6 +1014,17 @@ bir yerden görmek gibi bişey olabilmeli".)_
   same muted row apply to the home-screen widget (§8 W6/W9). A task the app shows
   as done today and the widget shows as gone is the contradiction §17 D3 already
   rules out for dates.
+- **C6 — Today says when its plan is done (OPH-504, Epic 39).** Once no open task
+  is overdue or on today, and at least one was completed today, Today ends with one
+  quiet line on the page: a check, "Today's plan is done · N tasks", both in
+  `onSurfaceVariant`, and a "Completed" link to C4 (≥ 44 pt; it moves under the
+  sentence when large text needs the width). N is what was completed on this local
+  day, late tasks included although C1 already took their rows off the list; a
+  cancelled or reopened task is not counted. The line folds with its section, sits in
+  the selected day's group when that day is today, and Today's header is there to
+  carry it even without a row. Never under a tag filter or in a search, and not on an
+  empty Home, whose own state says "all caught up". A plain statement: no modal,
+  sound, animation, streak, score or comparison.
 
 ## 21. Screen transitions (round 10 — OPH-194)
 

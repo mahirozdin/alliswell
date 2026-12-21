@@ -350,6 +350,8 @@
   "home": {
     "allCaughtUp": "Bugünlük bu kadar",
     "allCaughtUpBody": "Açık görevin kalmadı.",
+    "dayDoneOne": "Bugünün planı tamam · {n} görev",
+    "dayDoneOther": "Bugünün planı tamam · {n} görev",
     "quickAddHint": "Görev ekle… örn. yarın 15:00 #iş",
     "quickAddForDay": "{date} için hızlı ekle…",
     "added": "Eklendi: {title} · {when}",

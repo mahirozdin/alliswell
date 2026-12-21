@@ -113,6 +113,22 @@ final completedTasksProvider = StreamProvider.family<List<Task>, int>((
       .watchCompletedIn(scope, limit: pages * kCompletedPageSize);
 });
 
+/// Everything completed on or after a local day, late tasks included —
+/// [openTasksProvider] drops those the moment they are done. What Home's
+/// "Today's plan is done" is counted from (OPH-504).
+final completedSinceProvider = StreamProvider.family<List<Task>, DateTime>((
+  ref,
+  since,
+) async* {
+  ref.watch(syncEnginesProvider);
+  final scope = await ref.watch(taskScopeProvider.selectAsync((s) => s));
+  if (scope == null) {
+    yield const [];
+    return;
+  }
+  yield* ref.watch(taskStoreProvider).watchCompletedSinceIn(scope, since);
+});
+
 /// How many rows one scroll-step of the Completed archive adds.
 const int kCompletedPageSize = 50;
 

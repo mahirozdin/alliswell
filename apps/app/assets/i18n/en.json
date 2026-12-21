@@ -351,6 +351,8 @@
   "home": {
     "allCaughtUp": "All caught up",
     "allCaughtUpBody": "Nothing left open.",
+    "dayDoneOne": "Today's plan is done · {n} task",
+    "dayDoneOther": "Today's plan is done · {n} tasks",
     "quickAddHint": "Add a task… e.g. tomorrow 3pm #work",
     "quickAddForDay": "Quick add for {date}…",
     "added": "Added: {title} · {when}",

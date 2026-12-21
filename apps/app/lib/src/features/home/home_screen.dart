@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/date_format.dart';
+import '../../core/day_boundary.dart';
 import '../../core/recurrence.dart';
 import '../../core/recurrence_text.dart';
 import '../../core/error_messages.dart';
@@ -712,9 +713,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   for (final t in items)
                     if (t.tagIds.contains(tagFilter)) t,
                 ];
+          final now = DateTime.now();
+          final doneToday =
+              ref.watch(completedSinceProvider(awStartOfDay(now))).value ??
+              const <Task>[];
           final groups = groupTasksForHome(
             visible,
-            now: DateTime.now(),
+            now: now,
             selectedDay: selectedDay,
             events: events,
             // OPH-305: the grouping is Home's spine and never a preference;
@@ -723,6 +728,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ref.watch(tasksSortProvider),
               kTaskSortChoices,
             ),
+            // OPH-504: a filtered list cannot say the whole day is done.
+            completed: tagFilter != null
+                ? const []
+                : awWithoutPending(
+                    doneToday,
+                    ref.watch(pendingDeletesProvider),
+                    (t) => t.id,
+                  ),
           );
           _sectionOfTask = {
             for (final group in groups)
@@ -1440,8 +1453,58 @@ List<Widget> buildHomeGroupRows(
             ),
           },
         ),
+      if (group.doneToday > 0)
+        _HomeSectionRow(
+          section: homeSectionKey(group),
+          child: _DayDoneLine(count: group.doneToday),
+        ),
     ],
   ];
+}
+
+/// "Today's plan is done · N tasks" and the way to them (OPH-504, DESIGN §20
+/// C6): the last line of Today, plain text on the page.
+class _DayDoneLine extends StatelessWidget {
+  const _DayDoneLine({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = theme.colorScheme.onSurfaceVariant;
+    return Padding(
+      key: const Key('home-day-done'),
+      padding: const EdgeInsetsDirectional.only(start: AwSpace.x1),
+      // Large text puts the link under the sentence instead of squeezing it.
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: AwSpace.x2,
+            children: [
+              Icon(Icons.check_circle_outline, size: 18, color: color),
+              Flexible(
+                child: Text(
+                  (count == 1 ? 'home.dayDoneOne' : 'home.dayDoneOther').tr(
+                    args: {'n': '$count'},
+                  ),
+                  style: theme.textTheme.bodyMedium?.copyWith(color: color),
+                ),
+              ),
+            ],
+          ),
+          TextButton(
+            key: const Key('home-day-done-link'),
+            onPressed: () => context.push('/settings/completed'),
+            child: Text('completed.title'.tr()),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// A Home section header (OPH-401, DESIGN §47 S1–S3): the name in the

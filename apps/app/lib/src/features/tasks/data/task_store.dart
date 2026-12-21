@@ -252,6 +252,17 @@ class TaskStore {
     });
   }
 
+  /// Everything completed at or after [since], whatever its due date — what
+  /// "done today" and "done this week" are counted from (OPH-504/505).
+  Stream<List<Task>> watchCompletedSinceIn(TaskScope scope, DateTime since) =>
+      _watchList(
+        scope.workspaceIds.first,
+        (t) =>
+            taskScopeFilter(_db, t, scope) &
+            t.status.equals('completed') &
+            t.completedAt.isBiggerOrEqualValue(since.toUtc()),
+      );
+
   /// One WATCHED JOIN, not two combined streams: lists hydrate tagIds
   /// (OPH-165, DESIGN T4) while keeping the single-stream emission semantics
   /// the sync tests rely on — drift re-emits this stream when EITHER table
