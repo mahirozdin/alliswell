@@ -23,6 +23,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   bool _submitting = false;
+  bool _socialBusy = false;
   bool _showPassword = false;
   String? _error;
 
@@ -34,6 +35,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _submit() async {
+    // The keyboard's "done" gets here whatever the button says.
+    if (_submitting || _socialBusy) return;
     if (!_formKey.currentState!.validate()) return;
     setState(() {
       _submitting = true;
@@ -140,7 +143,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         ],
         const SizedBox(height: 16),
         FilledButton(
-          onPressed: _submitting ? null : _submit,
+          onPressed: _submitting || _socialBusy ? null : _submit,
           child: _submitting
               ? const SizedBox(
                   width: 20,
@@ -155,7 +158,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           child: Text('auth.toRegister'.tr()),
         ),
         const SizedBox(height: 12),
-        const SocialSignInButtons(),
+        SocialSignInButtons(
+          enabled: !_submitting,
+          onBusy: (busy) => setState(() => _socialBusy = busy),
+        ),
       ],
     );
   }

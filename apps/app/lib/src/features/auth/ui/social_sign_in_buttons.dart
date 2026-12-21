@@ -14,7 +14,17 @@ import 'second_factor_prompt.dart';
 /// weight, with Apple first — and on Android the Apple button is absent, because
 /// the web fallback there needs a Services ID this deployment may not have.
 class SocialSignInButtons extends ConsumerStatefulWidget {
-  const SocialSignInButtons({super.key, this.onSignedIn});
+  const SocialSignInButtons({
+    super.key,
+    this.enabled = true,
+    this.onBusy,
+    this.onSignedIn,
+  });
+
+  /// False while the screen's own password request runs, and [onBusy] tells
+  /// the screen when one of these does: one submission at a time.
+  final bool enabled;
+  final ValueChanged<bool>? onBusy;
 
   /// Called after the AllisWell session exists. The router usually reacts to the
   /// session itself, so this is for extras like the first-run tour.
@@ -29,11 +39,15 @@ class _SocialSignInButtonsState extends ConsumerState<SocialSignInButtons> {
   SocialProvider? _busy;
   String? _error;
 
+  void _setBusy(SocialProvider? provider) {
+    if (!mounted || _busy == provider) return;
+    setState(() => _busy = provider);
+    widget.onBusy?.call(provider != null);
+  }
+
   Future<void> _start(SocialProvider provider) async {
-    setState(() {
-      _busy = provider;
-      _error = null;
-    });
+    setState(() => _error = null);
+    _setBusy(provider);
     try {
       final social = ref.read(socialSignInProvider);
       final idToken = switch (provider) {
@@ -54,13 +68,12 @@ class _SocialSignInButtonsState extends ConsumerState<SocialSignInButtons> {
               idToken: idToken,
               totpCode: totpCode,
             ),
-        onPrompt: () => setState(() => _busy = null),
+        onPrompt: () => _setBusy(null),
       );
       if (!mounted || session == null) return;
       widget.onSignedIn?.call(created: session.created);
     } on SocialSignInCancelled {
       // Backing out is not a failure; showing an error for it would be rude.
-      if (mounted) setState(() => _busy = null);
       return;
     } on SocialSignInFailed catch (error) {
       if (mounted) setState(() => _error = error.message);
@@ -70,13 +83,13 @@ class _SocialSignInButtonsState extends ConsumerState<SocialSignInButtons> {
       // server's own reason is surfaced by the shared error mapper.
       if (mounted) setState(() => _error = 'auth.socialFailed'.tr());
     } finally {
-      if (mounted) setState(() => _busy = null);
+      _setBusy(null);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final busy = _busy != null;
+    final busy = _busy != null || !widget.enabled;
     // OPH-392 (E-23): the server decides too. Nothing until it has answered —
     // a Google button that appears and then vanishes is worse than one that
     // arrives a moment late — and an answer it could not give keeps the
