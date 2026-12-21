@@ -8,6 +8,7 @@ import 'features/ee/new_ticket_providers.dart';
 import 'features/ee/ticket_drafts_providers.dart';
 import 'features/quick_access/ui/quick_access_bubble_host.dart';
 import 'i18n/i18n.dart';
+import 'notifications/providers.dart' show pushTapsProvider;
 import 'router.dart';
 import 'search/ui/global_search_entry.dart';
 import 'features/notes/markdown/markdown_forge_adapters.dart';
@@ -33,6 +34,8 @@ class AllisWellApp extends ConsumerWidget {
     // app is already syncing. Watched here, not under a sign-in gate: whether
     // the app is running is not a question about a session.
     ref.watch(appLivenessTrackerProvider);
+    // OPH-503: a tap on a server push, heard from the first frame on.
+    ref.watch(pushTapsProvider);
     // EE-225 / N2 (UI-AUDIT retest): the draft courier carries a request
     // written offline in this person's own workspace while another is on
     // screen, and `sentDraftsProvider` notices when one becomes a request.

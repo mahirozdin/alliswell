@@ -416,6 +416,57 @@ void main() {
     });
   });
 
+  // ── OPH-500: "not asked yet" is not "broken" ────────────────────────────
+  testWidgets('a device that was never asked shows no strip; a refusal does', (
+    tester,
+  ) async {
+    const fresh = AlarmSupport(
+      notificationsEnabled: false,
+      criticalAlertsEnabled: false,
+      soundEnabled: false,
+      exactAlarmsEnabled: false,
+      notificationsNotAsked: true,
+    );
+    final gateway = SupportGateway(fresh);
+    final container = await pumpBanner(tester, fresh, gateway: gateway);
+    expect(find.byKey(const Key('alarm-banner')), findsNothing);
+    expect(fresh.notAskedYet, isTrue);
+
+    gateway.support = _off;
+    container.invalidate(alarmSupportProvider);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('alarm-banner')), findsOneWidget);
+  });
+
+  test('never asked hides nothing that is really wrong', () {
+    // Allowed, and silenced in the system settings: a fact, asked or not.
+    const silenced = AlarmSupport(
+      notificationsEnabled: true,
+      criticalAlertsEnabled: false,
+      soundEnabled: false,
+      notificationsNotAsked: true,
+    );
+    expect(silenced.worstProblem, AlarmProblem.soundOff);
+    expect(silenced.notAskedYet, isFalse);
+    // The server has no keys: asking this browser would fix nothing.
+    const keyless = AlarmSupport(
+      notificationsEnabled: false,
+      criticalAlertsEnabled: false,
+      webPushServerConfigured: false,
+      notificationsNotAsked: true,
+    );
+    expect(keyless.worstProblem, AlarmProblem.webPushUnconfigured);
+    // An iPhone updated to iOS 26: AlarmKit alone is still unasked.
+    const updated = AlarmSupport(
+      notificationsEnabled: true,
+      criticalAlertsEnabled: false,
+      alarmKitAuthorized: false,
+      alarmKitNotAsked: true,
+    );
+    expect(updated.worstProblem, isNull);
+    expect(updated.notAskedYet, isTrue);
+  });
+
   testWidgets('warns when Android exact alarms are denied', (tester) async {
     await pumpBanner(
       tester,

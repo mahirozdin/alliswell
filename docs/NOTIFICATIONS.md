@@ -463,7 +463,7 @@ category `aw_urgent`, `userInfo` carrying the keys `flutter_local_notifications`
 notifications with (confirm against the plugin version in `pubspec.lock`) and `payload` =
 `{"taskId": first, "taskIds": [...], "eventId": ...}`, so its buttons reach the same Dart handler; that
 receipt-less handler applies a button to every id in `taskIds` (one snooze target for the group;
-`acknowledge` = each member's urgent reminder due by the tap), and a plain tap opens the first.
+`acknowledge` = each member's urgent reminder due by the tap), and a plain tap opens Home when there are several (§2h).
 (7) Each failing stage → `aw.alarmkit.failures`. (8) Enqueue the `snooze` event (`untilMs = T`,
 `occurrenceFireAtMs = fireAtMs`, `alarmId`, `newId`, both outcomes). The `native` ledger record is
 published **before** the schedule in (4), with `pendingUntilMs = now + 60 s` — the daemon can list
@@ -638,6 +638,50 @@ alarm" card forever; `tasks_flow_test` caught it as a duplicated title on Home.
 The card answers "did I sleep through something?"; "what is overdue?" is a
 different question the task list already answers.
 
+## 2g. When the permission prompts open (OPH-500, ADR-0074)
+
+iOS asks once in the life of an install, so the question waits until the person has something
+to be reminded of. `NotificationScheduler.start` only initialises the gateway (taps and the
+cold-start queue need that, a permission does not) and reads the AlarmKit grant.
+
+| Situation | What happens |
+| --- | --- |
+| The plan is empty | Nothing is asked. No Home banner; Settings says "not asked yet" and a tap asks. |
+| A plan pass first holds an alarm that can still ring | That pass asks — notifications (Android: then "Alarms & reminders"), then AlarmKit — waits for the answer, and schedules on whichever lanes were granted. |
+| An account that already has alarms | The same rule: asked at start, as soon as the replica (or its first pull) holds one. |
+| A device in a team (the replica has a roster) | Asked at start without an alarm: the extension notifies it anyway. |
+| The test alarm in Settings | Counts as an alarm: it asks first. |
+| An alarm is ringing, or the app is not on screen | The question waits: for the ringing alarm to be answered or to go stale, for the return to the foreground. |
+| Refused | The pass goes on with what is left (Android schedules, iOS refuses and the log says so); the banner and the Settings row warn as always. |
+| The app is killed under an open prompt | Not answered: the next launch asks again. |
+
+- **Once per app run.** `AlarmPermissionPrompts` is shared by every scheduler of the run and by
+  Settings. A scheduler rebuilt under an open prompt waits for the same answer.
+- **"Not asked" is remembered, not probed.** No plugin tells `notDetermined` from `denied`, so
+  the gateway writes `alliswell_notifications_asked` after an answer, and the prompts write
+  `alliswell_alarmkit_asked`. Installs from before this have neither key: with an alarm they are
+  asked again at start (the OS answers at once, silently), and a refusal warns from then on.
+- **Web.** Chrome shows its prompt at the first alarm; Safari and Firefox only from inside a tap,
+  so there the ask passes unseen and the Home strip's "Allow" button is that tap.
+  A browser that already allowed us and lost its subscription is subscribed again at start, alarm
+  or not: that opens no prompt.
+- A background turn (`applyOnce`) never asks.
+
+## 2h. Where a tap goes (OPH-503)
+
+| Tapped | Opens |
+| --- | --- |
+| A notification of one task | `/tasks/<id>` |
+| A group of several tasks (one urgent minute, or a grouped fallback) | Home, which lists them — not the first task of the group |
+| The server's visible push | The task in its `taskId`; Home when the id is missing or not a ULID |
+
+The push says which row, never what it holds (I-13), and what comes back from a provider is
+untrusted like a URL: only a real id becomes a route. `pushTapsProvider` (watched by the app
+root) reads `onMessageOpenedApp` and `getInitialMessage`, counts a message once even when both
+report it, and feeds the local gateway's queue. The queue waits for a signed-in shell, so a
+phone launched by the tap while signed out opens the task after the sign-in. Android and Apple
+only: a browser's click comes from the service worker.
+
 ## 3. Other platforms
 
 **This table is generated** (OPH-317). It is rendered from
@@ -705,7 +749,7 @@ The prose below says what a column cannot:
 - **Web**: the running tab is its own alarm exactly as above, and for a tab
   that is NOT running the server sends the notification at fire time
   (§0's amendment, ADR-0038 §3). Notification permission is asked for
-  explicitly (OPH-313) and the gateway says so when it is missing, when the
+  explicitly (OPH-313; when: §2g) and the gateway says so when it is missing, when the
   server has no VAPID key, or when the subscription was revoked — three
   states in which nothing would arrive, and none of which may fail silently.
   A push carries identifiers only; the service worker reads the words from the

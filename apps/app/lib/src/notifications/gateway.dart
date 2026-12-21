@@ -152,7 +152,7 @@ class NotificationEvent {
   /// computed from [pressedAtMs].
   final String? preset;
 
-  /// `alarmkit` · `widget` · `inapp` · `notification`.
+  /// `alarmkit` · `widget` · `inapp` · `notification` · `push`.
   final String origin;
 
   /// The alarm-log lane the action is recorded under ([AlarmLogLane]).
@@ -175,6 +175,8 @@ class AlarmSupport {
     this.webPushReady,
     this.webPushServerConfigured,
     this.webPermission,
+    this.notificationsNotAsked = false,
+    this.alarmKitNotAsked = false,
   });
 
   final bool notificationsEnabled;
@@ -250,6 +252,23 @@ class AlarmSupport {
   /// no web push has no permission to give at all.
   final WebPermissionState? webPermission;
 
+  /// This install was never asked at the notification prompt, or at
+  /// AlarmKit's (OPH-500): what is off then is off because there was nothing
+  /// to ask for yet, not because the person refused.
+  final bool notificationsNotAsked;
+  final bool alarmKitNotAsked;
+
+  bool get _notificationsPending =>
+      notificationsNotAsked &&
+      (!notificationsEnabled || exactAlarmsEnabled == false);
+
+  bool get _alarmKitPending => alarmKitNotAsked && alarmKitAuthorized == false;
+
+  /// Nothing is broken and a prompt is still to come: Home says nothing,
+  /// Settings says it neutrally and offers to ask now.
+  bool get notAskedYet =>
+      worstProblem == null && (_notificationsPending || _alarmKitPending);
+
   /// The worst thing wrong with delivery right now, or null when nothing is.
   ///
   /// One ordered cascade, in ONE place: the Home banner and the Settings row
@@ -264,6 +283,7 @@ class AlarmSupport {
     if (webPushServerConfigured == false) {
       return AlarmProblem.webPushUnconfigured;
     }
+    if (_notificationsPending) return null;
     if (!notificationsEnabled) {
       // On the web "off" is three problems, and naming the wrong one sent the
       // user to an iOS settings page from inside a browser (#19).
@@ -283,7 +303,9 @@ class AlarmSupport {
     if (alertEnabled == false) return AlarmProblem.alertOff;
     if (exactAlarmsEnabled == false) return AlarmProblem.exactAlarmsOff;
     if (timeSensitiveEnabled == false) return AlarmProblem.timeSensitiveOff;
-    if (alarmKitAuthorized == false) return AlarmProblem.alarmKitOff;
+    if (alarmKitAuthorized == false && !alarmKitNotAsked) {
+      return AlarmProblem.alarmKitOff;
+    }
     return null;
   }
 }
@@ -410,6 +432,13 @@ ScheduledDelivery awDeliveryFor({
   level: urgent && criticalEnabled ? 'critical' : 'timeSensitive',
 );
 
+/// Set once this install has been answered at the notification prompt, and at
+/// AlarmKit's (OPH-500). No plugin tells "never asked" from "refused", and only
+/// the second is a problem. Written after the answer: an app killed under an
+/// open prompt has not been answered and asks again.
+const String kNotificationsAskedKey = 'alliswell_notifications_asked';
+const String kAlarmKitAskedKey = 'alliswell_alarmkit_asked';
+
 abstract class NotificationsGateway {
   /// Idempotent; safe to call before every use.
   Future<void> initialize();
@@ -457,6 +486,11 @@ abstract class NotificationsGateway {
 
   /// Taps and action-button presses, foreground-routed.
   Stream<NotificationEvent> get events;
+
+  /// Feeds [events] a tap that reached the app around this gateway's plugin —
+  /// a server push (OPH-503), the service worker's click. The phone gateway
+  /// queues it until somebody listens, like its own.
+  void emit(NotificationEvent event);
 }
 
 /// FNV-1a over the seed string, masked positive — stable across runs and

@@ -1113,7 +1113,8 @@ class _DeleteAccountCard extends ConsumerWidget {
 /// Feedback round 6: the alarm-permission status row. It reports what the OS
 /// will actually let an urgent alarm do — in plain language, worst problem
 /// first — and a tap re-runs the permission flow (Android: deep-links to the
-/// "Alarms & reminders" special access when that is the missing piece).
+/// "Alarms & reminders" special access when that is the missing piece). A
+/// device that was never asked says so neutrally, and the tap asks (OPH-500).
 class _AlarmStatusTile extends ConsumerStatefulWidget {
   const _AlarmStatusTile();
 
@@ -1168,12 +1169,8 @@ class _AlarmStatusTileState extends ConsumerState<_AlarmStatusTile> {
   }
 
   Future<void> _request() async {
-    final gateway = ref.read(notificationsGatewayProvider);
-    try {
-      await gateway.requestPermissions();
-    } catch (_) {
-      // Denials and missing platform surfaces both just re-probe below.
-    }
+    // Nothing awaited before it: Safari only prompts from inside the tap.
+    await ref.read(alarmPermissionPromptsProvider).ask();
     // A block body: `() => _support = _probe()` RETURNS the Future it assigns,
     // and setState refuses a callback that returns one (#19 found it).
     if (mounted) {
@@ -1209,6 +1206,9 @@ class _AlarmStatusTileState extends ConsumerState<_AlarmStatusTile> {
             ? 'settings.alarms.checking'.tr()
             : problem != null
             ? 'alarm.problem.${problem.name}'.tr()
+            // OPH-500: asked at the first alarm; not a problem, so no amber.
+            : support.notAskedYet
+            ? 'settings.alarms.notAsked'.tr()
             : support.criticalAlertsEnabled
             ? 'settings.alarms.readyCritical'.tr()
             : 'settings.alarms.ready'.tr();
@@ -1219,6 +1219,8 @@ class _AlarmStatusTileState extends ConsumerState<_AlarmStatusTile> {
               leading: Icon(
                 problem != null
                     ? Icons.alarm_off_outlined
+                    : support?.notAskedYet ?? false
+                    ? Icons.alarm_outlined
                     : Icons.alarm_on_outlined,
                 // OPH-393: a delivery problem is a warning (amber), not an
                 // error — red is for overdue and destructive (§3.3).
@@ -1254,6 +1256,9 @@ class _AlarmStatusTileState extends ConsumerState<_AlarmStatusTile> {
     setState(() => _testing = true);
     final messenger = ScaffoldMessenger.of(context);
     try {
+      // The rehearsal may be the first alarm this device ever sets (OPH-500).
+      await ref.read(alarmPermissionPromptsProvider).once();
+      if (!mounted) return;
       final delivery = await ref
           .read(notificationsGatewayProvider)
           .scheduleTestAlarm(
@@ -1300,7 +1305,12 @@ class _AlarmStatusTileState extends ConsumerState<_AlarmStatusTile> {
         SnackBar(content: Text('settings.alarms.testFailed'.tr())),
       );
     } finally {
-      if (mounted) setState(() => _testing = false);
+      if (mounted) {
+        setState(() {
+          _testing = false;
+          _support = _probe();
+        });
+      }
     }
   }
 }

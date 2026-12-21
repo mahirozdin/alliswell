@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 
+import '../core/deep_link.dart' show awIsUlid;
 import '../features/tasks/data/task_store.dart';
+import '../sections.dart';
 import '../sync/db/database.dart';
 import 'alarm_log.dart';
 import 'alarmkit.dart';
@@ -20,6 +22,19 @@ const kActionMute = 'mute';
 const kActionSnoozePrefix = 'snooze:';
 
 String snoozeActionId(String preset) => '$kActionSnoozePrefix$preset';
+
+/// The [NotificationEvent.origin] of a tap on a server push.
+const kPushTapOrigin = 'push';
+
+/// A tap on the server's visible push (OPH-503) as the handler's event: its
+/// ids, and nothing else the message says.
+NotificationEvent pushTapEvent(Map<String, dynamic> data) => NotificationEvent(
+  origin: kPushTapOrigin,
+  payload: jsonEncode({
+    for (final key in const ['taskId', 'reminderId'])
+      if (data[key] is String) key: data[key],
+  }),
+);
 
 /// Routes one notification interaction into the local-first stores — the
 /// writes are ordinary outbox mutations, so they work identically online and
@@ -67,6 +82,13 @@ Future<bool> handleNotificationEvent(
   }
   final taskId = payload['taskId'] as String?;
   final reminderId = payload['reminderId'] as String?;
+  final push = event.origin == kPushTapOrigin;
+  // What crossed a push provider is untrusted, like a URL: only a real id
+  // becomes a route, anything else is Home (OPH-503).
+  if (push && (taskId == null || !awIsUlid(taskId))) {
+    navigate(AppSection.home.path);
+    return true;
+  }
   if (taskId == null) return false;
   // A fallback notification (`aw.fallback.<eventId>`, §2b.3 native snooze
   // step 6) stands for a whole grouped alarm: its payload lists every member
@@ -90,11 +112,12 @@ Future<bool> handleNotificationEvent(
     taskId: taskId,
     reminderId: reminderId,
     detail: action.isEmpty
-        ? null
+        ? (push ? 'origin=push' : null)
         : (members.length > 1 ? '$action members=${members.length}' : action),
   );
   if (action.isEmpty) {
-    navigate('/tasks/$taskId');
+    // Several tasks have no one page: Home lists them (OPH-503).
+    navigate(members.length > 1 ? AppSection.home.path : '/tasks/$taskId');
     return true;
   }
   if (action == kActionComplete) {

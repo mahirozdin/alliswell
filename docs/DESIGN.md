@@ -637,6 +637,9 @@ its text.
   `webPushUnconfigured`: an admin-facing sentence, no button. Red stays for
   overdue and destructive actions; the Settings status row uses the warning
   icon too.
+  **OPH-500 — "not asked yet" is not a problem.** Until the first alarm opens the
+  permission prompt (NOTIFICATIONS §2g) there is no strip, and the Settings row is
+  neutral: a plain alarm icon, no amber, one sentence, and a tap that asks now.
 - **A5 — Silencing is a state, not a disappearance (round 9, OPH-178).** An
   alarm the user muted indefinitely ("Süresiz ertele") must keep saying so: the
   task row carries a `notifications_off` chip with a one-tap "Geri aç", the
