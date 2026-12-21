@@ -9,16 +9,16 @@
 > [CHANGELOG](../CHANGELOG.md). The full text as it stood before the 2026-09-26 cleanup:
 > `git show 85b6c1b:docs/STATE.md`.
 
-**Last updated:** 2026-12-22 — Epic 39 açıldı.
+**Last updated:** 2026-12-22 — Epic 39 kapandı.
 
 ## Snapshot
 
 |                          |                                                                                              |
 | ------------------------ | -------------------------------------------------------------------------------------------- |
 | Current phase            | **v1.24.0 son sürüm (2026-12-20).** Depolama sınırı ve göstergesi. |
-| Current epic             | **Epic 39** ilk değer ve kendi verin (OPH-500…508), sonra **Epic 38** güvenlik (SEC-001…541), Epic 36/37 follow-up |
-| ➡️ **Next task**         | **OPH-500** — Ask for notification permission when the first alarm is set, Epic 39 |
-| Last completed           | Kişi başı depolama kotası (OPH-498/499, v1.24.0). |
+| Current epic             | **Epic 38** güvenlik (SEC-001…541), sonra Epic 36/37 follow-up (OPH-509…513 orada) |
+| ➡️ **Next task**         | **SEC-001** — Fix security finding (api), Epic 38 |
+| Last completed           | Epic 39: ilk değer, günün sonu, kendi verin (OPH-500…508); yayınlanmadı. |
 
 ## Kullanıcıdan bekleyen (sahibin adımları)
 
@@ -76,13 +76,10 @@
 17. **OPH-380 CalDAV** — sahip prod `.env`'de `CALDAV_ENABLED=true` yaptı (2026-10-17, alliswell.space'te açık); kalan
     DEVICE-CHECKS "CalDAV (iCloud / Nextcloud)": gerçek iCloud (uygulamaya özel parola, X-prop
     sağ kalıyor mu → CALDAV.md §4.4) ve gerçek Nextcloud; Apple cihazda çift ayna koruması.
-    Onay/bağlantı kesme metinlerini (EN+TR `calendar.caldav.*`) ve PRIVACY(.tr) bölümünü ürün/hukuk
-    metni olarak gözden geçir. alliswell.space'te açmak SAHİBİN kararı; açılana dek kamu metni
-    "sunucu yöneticisi açtığında" der. VTODO yönü (CALDAV.md §9: A bağlayıcı / B AllisWell CalDAV
+    Metinleri (EN+TR `calendar.caldav.*`, PRIVACY(.tr) bölümü) ürün/hukuk gözüyle oku. VTODO yönü (CALDAV.md §9: A bağlayıcı / B AllisWell CalDAV
     sunucusu) sahibin kararı.
 
-18. **M-01 GitHub About** — açıklama, homepage ve topics: `docs/store/github-about.md`'deki değerler
-   . Bugünkü açıklama hâlâ "Open-source" diyor.
+18. **M-01 GitHub About** — `docs/store/github-about.md`'deki değerler (bugün "Open-source" diyor).
 
 19. **M-02 GitHub social preview** — Settings › General › Social preview › Edit ›
     `.github/social-preview.png` (1280×640, OPH-412).
@@ -101,7 +98,11 @@
 23. **OPH-485 (#50)** — widget'tan tamamlama kuyruktayken widget sunucudan çekmez; uygulama açılana
     dek dokunuştan önceki görünüm kalır. Böyle mi kalsın, yoksa çekip tamamlamayı üstüne mi koysun?
 
-Cihazda bakılacaklar (isteğe bağlı gözlem): [DEVICE-CHECKS.md](DEVICE-CHECKS.md).
+24. **Epic 39** — deploy'dan sonra üretimde bir kez `node apps/api/src/cli/cohort-report.js`
+    (SELF-HOSTING §6f): sonuçları bu taban çizgisi olmadan yargılama. Sürümle
+    birlikte mağaza formları ve açıklamaları (STORE-LISTING §1.4, §2.6: hesap kimliği artık yok).
+
+Cihazda bakılacaklar : [DEVICE-CHECKS.md](DEVICE-CHECKS.md).
 
 ## Sahip kararları (bağlayıcı — yeniden tartışılmaz)
 

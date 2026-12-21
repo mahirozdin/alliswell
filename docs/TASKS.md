@@ -19,159 +19,6 @@
 
 ---
 
-## Epic 39 — First value, the end of the day, your own data (2026-12)
-
-Owner request (2026-12-22): bring what fits of the retention guide into AllisWell without games,
-streaks, social features or new tracking. The owner approved the plan and every default in it,
-except one: **the tour stays exactly as it is today** (auto-start on the first Home, DESIGN §50
-F1/F2/F4 untouched). Binding for every task here:
-
-- **Never:** mascot, XP, badges, confetti, streak or "days in a row" counters, scores, charts,
-  comparisons that judge ("12 % better"), social features, a notification the user did not set up,
-  sample tasks seeded without a tap, a full-screen welcome, telemetry in a self-hosted or web
-  build, an account id in Analytics, content in a push payload (I-13), a touch on the extension
-  seam (I-14).
-- Same words and tokens on phone, desktop and web; core speaks "sen"; EN + TR strings together.
-- ADRs: 0074 first run (OPH-500/501), 0075 product metrics from the operator's own database
-  (OPH-507/508), 0076 account export (OPH-506).
-- Tests first, with the expected value taken from the text below, never from the code's output.
-
-### OPH-500 — Ask for notification permission when the first alarm is set
-
-Kritik yol: push-notifications. `apps/app/lib/src/notifications/{scheduler,providers,gateway_local,alarm_banner}.dart`,
-`web/gateway_web.dart`, Settings' notification status row.
-
-- [ ] Today the shell asks for notifications (then AlarmKit) the moment it opens, before the person
-      has anything to be reminded of; iOS never asks twice. `gateway.initialize()` stays at start
-      (taps and the cold-start queue keep working); the prompts move to the first time the plan
-      holds an alarm. An account that already has alarms is asked at start, as today, once its
-      first pull has landed.
-- [ ] Asked at most once per app run, notifications first, AlarmKit after, as today. A device whose
-      extension delivers notifications without personal alarms is still asked at start.
-- [ ] "Not asked yet" is not "broken": no Home banner, and Settings says it neutrally with a way to
-      grant it now. A real refusal still warns as today.
-- **Test first:** empty plan → no prompt; first alarm → one prompt; second alarm → none; alarms in
-  the replica at start → prompt; a cold-start tap still arrives with no permission asked.
-  **Verify:** K1 + `check:notify-matrix`; NOTIFICATIONS.md.
-
-### OPH-501 — The empty Home asks one thing: what do we add first?
-
-`features/home/home_screen.dart` (`home-empty-first-run`), quick-add bar, task form, note editor.
-
-- [ ] The first-run empty Home offers three choices, each starting a real creation: **Task** →
-      the quick-add field focused and filled with an editable example the offline parser reads;
-      **Alarm** → the new-task form with urgent on and the time now + 2 minutes; **Note** → an
-      empty note editor. Nothing is saved until the person saves it.
-- [ ] No skip button: the quick-add field stays above and ignoring the choices is skipping. The
-      answer is not stored. The Todoist/TickTick import link stays. Task and Alarm need
-      `tasks.create`, Note needs its own permission. The done-state empty Home is unchanged.
-- [ ] 44 px targets, tokens only, 360 px × text scale 2.0 without overflow, TR/EN, light/dark.
-- **Test first:** `home_empty_test.dart` — each choice opens the right thing prefilled; permission
-  hides a choice; 23:59 + 2 minutes lands on tomorrow. DESIGN §50 F3 revised; ADR-0074.
-
-### OPH-502 — Google and Apple on the sign-up screen
-
-Kritik yol: auth (app side only; no server change).
-
-- [ ] The register screen shows the same `SocialSignInButtons` as sign-in, under the same rules
-      (platform, server configuration, sign-ups closed). Errors and the "account created" path
-      behave as they do from sign-in.
-- **Test first:** register screen widget test — shown when configured, absent when not or when
-  sign-ups are closed; success lands on Home.
-
-### OPH-503 — Tapping a server push opens its task
-
-Kritik yol: push-notifications. `core/firebase/push_messaging.dart`, `main.dart`,
-`notifications/actions.dart`.
-
-- [ ] A visible fallback push carries `taskId`, but on Android and iOS nothing reads the tap. Wire
-      `onMessageOpenedApp` and `getInitialMessage` into the queue local notifications already use →
-      `/tasks/<id>`. The payload does not change. Missing or malformed id → Home, no crash. Signed
-      out → the target opens after sign-in. One tap navigates once.
-- [ ] Tapping a grouped notification of several tasks opens Home, not the first task of the group.
-- **Test first:** fake message source — valid, missing, malformed id; cold start signed out; group
-  tap. **Verify:** K1 + `check:push-payload` + `check:notify-matrix`; DEVICE-CHECKS row.
-
-### OPH-504 — "Today's plan is done"
-
-`features/home/{task_grouping,home_screen}.dart`; DESIGN §20 gets C6.
-
-- [ ] When Overdue and Today hold no open task and at least one task was completed today, Today
-      ends with one quiet line: check icon, "Today's plan is done · N tasks" / "Bugünün planı
-      tamam · N görev", and a link to Completed. N = tasks completed today (local day). Today's
-      list used to end without saying so, because struck rows keep the list from being empty.
-- [ ] Not shown with a tag filter or a search on, with an open Overdue or Today task, or when
-      nothing was completed today (a cancelled task is not a completed one). Adding or reopening a
-      task due today removes it. No modal, sound, animation or count of days.
-- **Test first:** grouping unit tests for each rule, local midnight and singular/plural; widget
-  test for the line and its link.
-
-### OPH-505 — Completed: easier to reach, and what this week held
-
-`features/tasks/ui/completed_screen.dart`, `task_store.dart`, Home's view menu;
-`apps/api/src/routes/{tasks,mcp}.js`.
-
-- [ ] Completed opens with "This week N · last week M" from the local replica (works offline).
-      Weeks start on the day the app's calendar uses; local time; cancelled and reopened tasks do
-      not count.
-- [ ] Home's view menu gets a "Completed" entry; the Settings row stays.
-- [ ] I-12: `GET /workspaces/:id/tasks` and MCP `list_tasks` take `completedFrom` (inclusive) and
-      `completedTo` (exclusive), the bounds `dueFrom`/`dueTo` use if those differ. API.md, MCP.md,
-      openapi, reference and Postman regenerated. No migration.
-- **Test first:** week edges, local midnight, a DST week, a task without a date; API unit +
-  integration incl. another workspace's task never returned.
-
-### OPH-506 — Export everything
-
-`apps/api/src/routes/import-export.js`, new `apps/app/lib/src/features/export/`, Settings ▸ Data.
-
-- [ ] Settings ▸ Data ▸ "Export everything" builds one zip on the device from the local replica
-      (offline, hosted and self-hosted alike): `tasks.json`, `tasks.csv`, `projects.json`,
-      `tags.json`, `notes/*.md`, and a short `README.txt`. All workspaces the person can read, one
-      folder each. Attachments are not in it and the screen says so. Waits for the first pull.
-- [ ] CSV: UTF-8 with BOM, RFC 4180 quoting, cells starting with `= + - @`, tab or CR neutralised.
-      File names safe on Windows, unique without case, Turkish letters kept. Nothing encrypted or
-      secret (tokens, keys) enters the zip. A large account does not freeze the UI.
-- [ ] `GET /workspaces/:id/export/tasks`, the twin of the notes export (same auth, isolation,
-      limits). No MCP tool: file bytes never cross MCP (I-12, reason in ADR-0076).
-- **Test first:** empty account, colliding and Turkish names, reserved names, CSV injection and
-  line breaks, 5,000 tasks; API isolation. DESIGN §32, API.md, openapi, SELF-HOSTING, landing copy
-  only where it already lists export.
-
-### OPH-507 — `cohort-report`: retention from the operator's own database
-
-New `apps/api/src/cli/cohort-report.js` + `src/db/cohort-report.js` (pattern:
-`cli/password-reset-link.js`).
-
-- [ ] A read-only command, no network call, no new column: per weekly sign-up cohort (UTC, Monday):
-      size · first item within 10 minutes · ≥ 2 items within 24 h · a core action (create or
-      complete a task, create a note) in week 1, 2 and 4 · came back after ≥ 3 quiet days ·
-      platform and surface shares (app / MCP / import) · guardrails: share with silenced alarms,
-      account deletion requested within 30 days.
-- [ ] Only totals; a cell for 1–4 people prints `<5` and cannot be worked out from the others; no
-      id, name or e-mail; a week that is not over yet prints `—`, not 0. `--json` and `--weeks N`.
-- **Test first:** fixture cohort with hand-computed values: nobody active, exactly 24 h, deleted
-  account, small cohort, unfinished week. MySQL + MariaDB safe SQL. SELF-HOSTING.md; ADR-0075.
-
-### OPH-508 — Four content-free events, a switch, and privacy texts that match the code
-
-`core/firebase/firebase_bootstrap.dart`, Settings ▸ About, `scripts/analytics/`, PRIVACY(.tr),
-FIREBASE.md. After OPH-500, 501 and 504.
-
-- [ ] Only in a build with Firebase configured (never web or self-hosted): `first_run_choice{kind}`,
-      `first_item_created{kind}`, `notif_permission{result}`, `today_done` (once a day). Values are
-      from fixed lists; no title, id or text; no account id is ever set.
-- [ ] Settings ▸ About ▸ "Usage statistics" switch, shown only where Analytics exists; off stops
-      all collection at once and stays off after a restart, before the first event.
-- [ ] `check:analytics-events`: an event or parameter outside the allow-list fails, and so does
-      `setUserId`; a row in `verify.mjs` and CI.
-- [ ] PRIVACY.md, PRIVACY.tr.md and FIREBASE.md say what the code does (today they claim events and
-      an account label the code never sends).
-- **Test first:** fake analytics — off means no call; web/self-host means no call; the gate goes
-  red on an injected event.
-
----
-
 ## Epic 38 — Security audit fixes (2026-12)
 
 Owner request (2026-12-13): fix every finding of the full security audit of `b45d03b9` (security-audit skill: 149 units, second check, cross-unit, lifecycle, entry-point, dependency, history, variant and chain passes). **The report is private** — this repository is public and the findings are open — in `BubiApps-LTD/alliswell-ee`, `docs/security/2026-12/`: `README.md` is the index, `SEC-NNN.md` the finding of task SEC-NNN (severity, location, attack path, the auditor's suggested fix, the second check). Read it with `gh api -H "Accept: application/vnd.github.raw" repos/BubiApps-LTD/alliswell-ee/contents/docs/security/2026-12/SEC-NNN.md`. Order is severity, most severe first; SEC-532…SEC-541 are primitives (exploitable only with another defect). Rules for every task:
@@ -1930,6 +1777,54 @@ device's time zone, `users.timezone` is `Europe/Istanbul` for everybody and `PAT
 - [ ] Sign-up (password and social) takes an IANA zone from the device; `PATCH /me` accepts
       `timezone`; the app corrects it when the device moves; an unknown zone is refused.
 - **Test first:** all-day event bounds for `America/New_York`; an invalid zone → 400. **Verify:** auth K1.
+
+### OPH-510 — The official builds send Google two identities nobody uses
+
+Kritik yol: auth. Found: Epic 39, OPH-508 (2026-12-22), pre-existing; PRIVACY(.tr) states both today.
+
+- [ ] Signing in with Google or Apple also registers the person in Firebase Auth (`_linkFirebase`,
+      `social_sign_in.dart`) with their e-mail and name, so that "a crash report can name the
+      account". No report ever does, and deleting the AllisWell account leaves the record. Stop
+      it (an ADR that revises ADR-0026 #5), sign existing installs out of it; erasing the old
+      records in the console is the owner's step.
+- [ ] Android's advertising id reaches Analytics by default (`AD_ID` in
+      `scripts/android/allowed-permissions.txt`). Turn it off in the manifest
+      (`google_analytics_adid_collection_enabled`) and drop the permission, unless the owner
+      runs ads that need it.
+- [ ] The texts around them agree: PRIVACY(.tr) and FIREBASE.md §4; the legal-basis table names no
+      basis for crash and usage reports; `PrivacyInfo.xcprivacy` says the build has no such SDK;
+      STORE-LISTING §2.6 says no diagnostics.
+- **Test first:** social sign-in with Firebase configured signs in nowhere else. **Verify:** auth K1.
+
+### OPH-511 — A reminder in the past, and "plan is done" too early
+
+Found: Epic 39 review (2026-12-22). DESIGN §26 C4, §20 C6.
+
+- [ ] Home's quick add and the AI quick add save "one hour before" even when that moment has passed
+      ("today 15:00" typed at 14:30 → a reminder at 14:00, shown as missed). The new-task form
+      stopped doing it (OPH-501); same rule at every place a task is made.
+- [ ] While a new device still pulls a large account, Home can say "Today's plan is done" before
+      today's open tasks arrive (and `today_done` counts it). `SyncEngine.isBehind` knows.
+- **Test first:** quick add 30 minutes before the deadline; a two-page first pull.
+
+### OPH-512 — Export: two leftovers
+
+Found: Epic 39 review (2026-12-22), pre-existing.
+
+- [ ] `GET /workspaces/:id/export/notes` still returns the ids of deleted projects and tags; the
+      tasks export and the app's zip leave them out (OPH-506). API.md with it.
+- [ ] Backing out of the Save dialog says "Couldn't make the export"; a cancel is not a failure
+      (`ExportReadySheet`, the note export's too).
+- **Test first:** API unit with a deleted project; the sheet with a cancelled save.
+
+### OPH-513 — Web alerts set to Off can be switched on again by asking
+
+Kritik yol: push-notifications. Found by reading in the Epic 39 review (2026-12-22), not reproduced.
+
+- [ ] With this browser's alerts Off, a plan pass that asks for permission may subscribe it again
+      (`WebNotificationsGateway.requestPermissions`). Reproduce first; Off must hold until the
+      person changes it. No defect → close with the line that prevents it.
+- **Test first:** `gateway_web_test.dart`, Off + first alarm → no subscription.
 
 ---
 

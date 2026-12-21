@@ -5,6 +5,23 @@
 > Bir satır gözlenince (ya da artık anlamsızsa) silinir; bir aksaklık bulunursa TASKS'a iş olur.
 > Her oturumda okunmaz.
 
+## İlk değer, günün sonu, kendi verin (2026-12-22, Epic 39)
+
+Hepsi **NOT RUN**: işler Vitest ve `flutter test` ile kapandı. Tasarım: ADR-0074…0076, DESIGN §20 C6,
+§32 S8, §50 F3.
+
+- OPH-500/501 — **iPhone (iOS 26+) ve Android 13+, temiz kurulum, yeni hesap** (NOT RUN): açılışta izin sorusu ve Ana sayfada uyarı şeridi yok, Ayarlar ▸ Bildirimler "Henüz sorulmadı" diyor. Ana sayfada Alarm'a dokun, başlık yaz, Ekle: izin sorusu o anda geliyor (iPhone'da ardından AlarmKit), alarm iki dakika içinde çalıyor, kaçırılmış alarm kartı çıkmıyor. İkinci alarm bir şey sormuyor. Formda saati 10 dk ileri alıp tekrarla.
+- OPH-500 — **iPhone** (NOT RUN): izni reddet: şerit çıkıyor. Soru açıkken uygulamayı kapat: sonraki açılış yeniden soruyor. Acil alarmı o an çalan bir hesaba temiz telefonda gir: önce zil ekranı, izin sorusu cevaptan sonra.
+- OPH-500 — **Safari ya da Firefox; Chrome** (NOT RUN): ilk alarmdan sonra şeritteki "İzin ver" tarayıcı sorusunu açıyor. Chrome'da izin varken site verisini sil, alarmsız hesapla yenile: soru ve "kurulumu tamamla" şeridi yok, telefonda kurulan alarm kapalı sekmeye ulaşıyor.
+- OPH-501 — **telefon (360–393 px), TR ve EN, açık ve koyu** (NOT RUN): Görev'e dokununca klavye açılıyor, hızlı ekleme alanı ve altındaki tarih/etiket çipleri görünüyor. **Web ve masaüstü**: örnek metnin tamamı seçili gelebilir; doğru hissettiriyor mu?
+- OPH-502 — **iPhone ya da Mac; Android** (NOT RUN): kayıt ekranında önce Apple, sonra Google (Android'de yalnız Google); her biriyle yeni hesap Ana sayfaya düşüyor.
+- OPH-503 — **Android ve iPhone, FCM/APNs kurulu** (NOT RUN): sunucunun görünür push'una uygulama arka plandayken, kapalıyken ve oturum kapalıyken dokun: görev bir kez açılıyor (sonuncusunda girişten sonra). Önce kapalı iPhone'u dene (`getInitialMessage` + UIScene). Gizli bildirimler açıkken de tekrarla. Aynı dakikadaki iki acil görevin bildirimine dokunmak Ana sayfayı açıyor.
+- OPH-504 — **telefon** (NOT RUN): bugünün son görevini tamamla: satır zıplamadan geliyor, bağlantısı Tamamlananlar'ı açıyor, görevi geri açınca satır gidiyor; ekran okuyucu ve büyük yazıyla da. Bitmiş bir günü gece yarısından sonraya açık bırak: satır ve üstü çizililer kendiliğinden gidiyor.
+- OPH-505 — **telefon** (NOT RUN): Görünüm menüsü ▸ Tamamlananlar, listeden ve panodan; uçak modunda haftalık satır sayıları gösteriyor.
+- OPH-506 — **iPhone, iPad, Android** (NOT RUN): Her şeyi dışa aktar ▸ Paylaş ve Dosyalar'a kaydet açılan bir .zip veriyor, Türkçe dosya adları sağlam (özellikle iPad paylaşım penceresinin yeri). Yavaş ağda büyük hesaba yeni gir, ilk eşitleme sürerken dışa aktar: bekliyor, bütün görevler içinde.
+- OPH-506 — **Windows, Linux, macOS, web (Chrome ve Safari)** (NOT RUN): Explorer'da adlar doğru, `tasks.csv` Excel'de Türkçe harflerle (Türkçe bölge ayarlı Excel ';' bekler, tek sütun açabilir); masaüstünde Kaydet zip yazıyor; web'de büyük hesapta sayfa donmuyor.
+- OPH-508 — **iPhone ve Android, Firebase yapılandırmalı sürüm, DebugView açık** (NOT RUN): dört olay kendi adı ve tek değeriyle geliyor, `user_id` yok. Ayarlar ▸ Hakkında ▸ Kullanım istatistikleri'ni kapat: otomatik olaylar dahil hiçbir şey gelmiyor, yeniden başlatınca da. Web'de ve yapılandırmasız derlemede anahtar yok.
+
 ## Depolama göstergesi (2026-12-20, OPH-499, ADR-0073)
 
 **NOT RUN**: `flutter test` (geniş/dar rail, telefon Ayarlar) ve Vitest yeşil; cihazda bakılmadı.
