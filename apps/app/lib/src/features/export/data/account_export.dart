@@ -133,7 +133,12 @@ Future<List<ExportEntry>> workspaceExportEntries(
       (checklists[item.taskId] ??= []).add(item);
     }
     for (final t in page) {
-      final taskTags = (tagIds[t.id] ?? const <String>[]).toList()..sort();
+      // A deleted project, tag or repeat leaves its id on the task; the file
+      // names only what it also holds.
+      final taskTags = [
+        for (final id in tagIds[t.id] ?? const <String>[])
+          if (tagNames.containsKey(id)) id,
+      ]..sort();
       final checklist = checklists[t.id] ?? const <ChecklistItemRecord>[];
       json.add({
         'id': t.id,
@@ -142,7 +147,7 @@ Future<List<ExportEntry>> workspaceExportEntries(
         'status': t.status,
         'priority': t.priority,
         'colorRgb': t.colorRgb,
-        'projectId': t.projectId,
+        'projectId': projectNames.containsKey(t.projectId) ? t.projectId : null,
         'parentTaskId': t.parentTaskId,
         'tagIds': taskTags,
         'startAt': _iso(t.startAt),
@@ -157,7 +162,7 @@ Future<List<ExportEntry>> workspaceExportEntries(
         'timezone': t.timezone,
         'isUrgent': t.isUrgent,
         'requiresAcknowledgement': t.requiresAcknowledgement,
-        'seriesId': t.seriesId,
+        'seriesId': series.containsKey(t.seriesId) ? t.seriesId : null,
         'occurrenceDate': t.occurrenceDate,
         'repeat': series[t.seriesId],
         'checklist': [

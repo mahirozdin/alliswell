@@ -149,6 +149,32 @@ void main() {
     expect(csv, contains(',2026-12-22T15:00:00.000Z,'));
   });
 
+  // The task keeps the id of a project, a tag or a repeat that was deleted;
+  // GET /export/tasks leaves those out too (OPH-506).
+  test('no id that points at nothing in the export', () async {
+    await db
+        .into(db.tasks)
+        .insert(
+          TasksCompanion.insert(
+            id: 'T1',
+            workspaceId: 'W1',
+            title: 'Kaldı',
+            projectId: const Value('P-deleted'),
+            seriesId: const Value('S-deleted'),
+          ),
+        );
+    await db
+        .into(db.taskTagRows)
+        .insert(TaskTagRowsCompanion.insert(taskId: 'T1', tagId: 'G-deleted'));
+    final files = await export('W1');
+    final task =
+        ((json(files, 'Ev/tasks.json')! as Map)['tasks'] as List).single as Map;
+    expect(task['projectId'], isNull);
+    expect(task['tagIds'], isEmpty);
+    expect(task['seriesId'], isNull);
+    expect(task['repeat'], isNull);
+  });
+
   test('only what belongs to the workspace, and nothing the device keeps for '
       'itself', () async {
     Future<void> task(String id, String workspace) => db
