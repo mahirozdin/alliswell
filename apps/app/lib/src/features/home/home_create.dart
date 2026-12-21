@@ -22,6 +22,17 @@ Future<void> showHomeTaskCreateSheet(BuildContext context, WidgetRef ref) {
   );
 }
 
+/// What the first-run empty Home offers to add (OPH-501, ADR-0074).
+enum HomeFirstItem { task, alarm, note }
+
+/// When the first-run Alarm rings: the whole minute two after [now]'s, near
+/// enough to be heard while the person still looks at the app. Counted in
+/// absolute minutes, so a clock change never puts it in the past.
+DateTime awFirstAlarmTime(DateTime now) => DateTime.fromMillisecondsSinceEpoch(
+  (now.millisecondsSinceEpoch ~/ Duration.millisecondsPerMinute + 2) *
+      Duration.millisecondsPerMinute,
+);
+
 /// The widget's "+" as a one-shot REQUEST (OPH-333).
 ///
 /// The router turns `/home?add=1` into this flag and the location into plain

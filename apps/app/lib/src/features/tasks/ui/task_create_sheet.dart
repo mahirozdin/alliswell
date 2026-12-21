@@ -303,6 +303,11 @@ class _TaskCreateSheetState extends ConsumerState<TaskCreateSheet> {
       _priority = 'medium';
       _isUrgent = true;
       _syncAutoReminder();
+      // OPH-501: a deadline minutes away has its "an hour before" in the
+      // past; saved, it would show as a missed alarm.
+      if (!(_remindAt?.isAfter(ref.read(alarmClockProvider)()) ?? true)) {
+        _remindAt = null;
+      }
     }
     _openedTitle = _title.text;
     _openedDescription = _description.text;

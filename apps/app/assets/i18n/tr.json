@@ -375,7 +375,11 @@
     "searchEmptyBody": "“{query}” ile eşleşen bir şey yok.",
     "firstRunTitle": "Henüz görev yok",
     "firstRunBody": "Yukarıdaki kutuya yazarak ilk görevini ekle.",
-    "firstRunAdd": "İlk görevini ekle",
+    "firstRunAsk": "İlk ne ekleyelim? Birini seç ya da yukarıdaki kutuya yaz.",
+    "firstRunTask": "Görev",
+    "firstRunAlarm": "Alarm",
+    "firstRunNote": "Not",
+    "firstRunTaskExample": "yarın 15:00 diş hekimi #sağlık",
     "firstRunImport": "Todoist ya da TickTick'ten taşı",
     "firstSyncLoading": "Görevlerin getiriliyor…",
     "quickAddHintShort": "Görev ekle"
