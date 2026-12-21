@@ -159,6 +159,9 @@ Deliberate limits, so nothing here surprises you:
 - **Importing from Todoist or TickTick stays in the app and the API**
   ([ADR-0052](adr/0052-importing-from-other-apps.md)): an export file is a file,
   and the assistant already has `create_task` for one thing at a time.
+- **Exporting everything stays in the app and the API** (ADR-0076): the app
+  builds the zip on the device, a script uses `GET /workspaces/:id/export/notes`
+  and `/export/tasks`, and an export never passes through the connector.
 
 ## Self-hosting notes
 

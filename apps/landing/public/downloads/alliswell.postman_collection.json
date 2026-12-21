@@ -4407,6 +4407,48 @@
           }
         },
         {
+          "name": "GET /api/v1/workspaces/{workspaceId}/export/tasks",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/workspaces/{{workspaceId}}/export/tasks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workspaces",
+                "{{workspaceId}}",
+                "export",
+                "tasks"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "100",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "includeArchived",
+                  "value": "true",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Accepts either a session JWT or a personal API key."
+          }
+        },
+        {
           "name": "POST /api/v1/workspaces/{workspaceId}/import/tasks",
           "request": {
             "method": "POST",

@@ -1,6 +1,7 @@
 import { toIso } from '../lib/serialize.js';
 import { createNote, setNoteTags, loadNote } from '../db/notes.js';
 import { createTask, TASK_PRIORITIES } from '../db/tasks.js';
+import { parseJsonColumn } from '../db/task-series.js';
 
 /**
  * Bulk import / export (OPH-266, issue #3's acceptance test).
@@ -21,10 +22,11 @@ import { createTask, TASK_PRIORITIES } from '../db/tasks.js';
  *    rather than reusing an internal serializer whose fields move when the
  *    app's needs move.
  *
- * Deliberately NOT here: a zip archive (v1 is JSON; a single note already
- * exports as markdown at `/notes/:id/export`), and any MCP tool — bulk import
- * is a script-shaped operation on the key surface, and the assistant already
- * has `create_note` / `create_task` for one thing at a time (AGENTS rule 12,
+ * Deliberately NOT here: a zip archive (this is JSON; the app builds the zip
+ * on the device, ADR-0076, and a single note already exports as markdown at
+ * `/notes/:id/export`), and any MCP tool — bulk import and export are
+ * script-shaped operations on the key surface, and the assistant already has
+ * `create_note` / `create_task` for one thing at a time (AGENTS rule 12,
  * written reason).
  *
  * Another app's export file (Todoist, TickTick) is read by routes/import-apps.js
@@ -88,6 +90,49 @@ function exportNote(row, links, tagIds) {
     createdAt: toIso(row.created_at),
     updatedAt: toIso(row.updated_at),
   };
+}
+
+/** The export contract for one task (see rule 3 above). */
+function exportTask(row, { tagIds, checklist, series }) {
+  return {
+    id: row.id,
+    title: row.title,
+    description: row.description ?? null,
+    status: row.status,
+    priority: row.priority,
+    colorRgb: row.color_rgb ?? null,
+    projectId: row.project_id ?? null,
+    parentTaskId: row.parent_task_id ?? null,
+    tagIds,
+    checklist: checklist.map((item) => ({ title: item.title, isDone: Boolean(item.is_done) })),
+    startAt: toIso(row.start_at),
+    dueAt: toIso(row.due_at),
+    scheduledStartAt: toIso(row.scheduled_start_at),
+    scheduledEndAt: toIso(row.scheduled_end_at),
+    remindAt: toIso(row.remind_at),
+    timezone: row.timezone,
+    isUrgent: Boolean(row.is_urgent),
+    requiresAcknowledgement: Boolean(row.requires_acknowledgement),
+    estimatedMinutes: row.estimated_minutes ?? null,
+    actualMinutes: row.actual_minutes ?? null,
+    // The occurrences of one series share `seriesId`; `repeat` is its rule
+    // (ADR-0020), null once the series was stopped.
+    seriesId: series ? series.id : null,
+    repeat: series ? parseJsonColumn(series.rule) : null,
+    completedAt: toIso(row.completed_at),
+    createdAt: toIso(row.created_at),
+    updatedAt: toIso(row.updated_at),
+  };
+}
+
+/** Rows grouped by one column, in the order they came. */
+function groupBy(rows, col) {
+  const groups = new Map();
+  for (const row of rows) {
+    if (!groups.has(row[col])) groups.set(row[col], []);
+    groups.get(row[col]).push(row);
+  }
+  return groups;
 }
 
 /**
@@ -180,6 +225,84 @@ export default async function importExportRoutes(app) {
       return {
         notes: rows.map((row) =>
           exportNote(row, linksByNote.get(row.id) ?? [], (tagsByNote.get(row.id) ?? []).sort()),
+        ),
+        nextCursor: rows.length === q.limit ? rows.at(-1).id : null,
+      };
+    },
+  );
+
+  app.get(
+    '/workspaces/:workspaceId/export/tasks',
+    {
+      ...auth,
+      schema: {
+        params: { type: 'object', properties: { workspaceId: ULID_PARAM } },
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            limit: { type: 'integer', minimum: 1, maximum: MAX_EXPORT_PAGE, default: 100 },
+            cursor: ULID_PARAM,
+            // As for notes: "everything" includes the archive.
+            includeArchived: { type: 'boolean', default: true },
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            properties: {
+              tasks: { type: 'array', items: { type: 'object', additionalProperties: true } },
+              nextCursor: { type: ['string', 'null'] },
+            },
+          },
+          403: errorResponseSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { workspaceId } = request.params;
+      await app.requireWorkspaceMember(request, workspaceId);
+      const q = request.query;
+
+      let query = app
+        .db('tasks')
+        .where({ workspace_id: workspaceId })
+        .whereNull('deleted_at')
+        .orderBy('id', 'desc')
+        .limit(q.limit);
+      if (q.cursor) query = query.where('id', '<', q.cursor);
+      if (!q.includeArchived) query = query.whereNot('status', 'archived');
+      const rows = await query.select();
+
+      // Batched for the whole page, like the notes above.
+      const ids = rows.map((r) => r.id);
+      const seriesIds = [...new Set(rows.map((r) => r.series_id).filter(Boolean))];
+      const [tagRows, checklistRows, seriesRows] = await Promise.all([
+        ids.length ? app.db('task_tags').whereIn('task_id', ids).select() : [],
+        ids.length
+          ? app
+              .db('checklist_items')
+              .whereIn('task_id', ids)
+              .whereNull('deleted_at')
+              .orderBy('sort_order', 'asc')
+              .orderBy('created_at', 'asc')
+              .select()
+          : [],
+        seriesIds.length
+          ? app.db('task_series').whereIn('id', seriesIds).whereNull('deleted_at').select()
+          : [],
+      ]);
+      const tagsByTask = groupBy(tagRows, 'task_id');
+      const checklistByTask = groupBy(checklistRows, 'task_id');
+      const seriesById = new Map(seriesRows.map((s) => [s.id, s]));
+
+      return {
+        tasks: rows.map((row) =>
+          exportTask(row, {
+            tagIds: (tagsByTask.get(row.id) ?? []).map((t) => t.tag_id).sort(),
+            checklist: checklistByTask.get(row.id) ?? [],
+            series: seriesById.get(row.series_id),
+          }),
         ),
         nextCursor: rows.length === q.limit ? rows.at(-1).id : null,
       };
