@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../core/kv/local_kv.dart';
 import '../gateway.dart';
 import 'alert_cache.dart';
 import 'push_host.dart';
@@ -68,7 +69,10 @@ class WebNotificationsGateway implements NotificationsGateway {
     /// Read at write time and stored WITH the words, because the service
     /// worker must not be the place a preference lives.
     this.alertMode = _defaultAlertMode,
-  }) {
+
+    /// Where "this browser was asked" is kept (OPH-500).
+    LocalKv? kv,
+  }) : _kv = kv ?? localKv {
     _clicks = host.notificationClicks.listen(
       (payload) => emit(NotificationEvent(payload: payload)),
     );
@@ -81,6 +85,7 @@ class WebNotificationsGateway implements NotificationsGateway {
   final AlertCache cache;
   final AlertText fallback;
   final WebAlertMode Function() alertMode;
+  final LocalKv _kv;
 
   StreamSubscription<String>? _clicks;
 
@@ -116,6 +121,7 @@ class WebNotificationsGateway implements NotificationsGateway {
     if (!host.isSupported) return false;
 
     final permission = await host.requestPermission();
+    await _kv.set(kNotificationsAskedKey, 'true');
     if (permission != WebPushPermission.granted) return false;
 
     // Asked BEFORE subscribing on purpose: without a key there is nothing to
@@ -191,6 +197,12 @@ class WebNotificationsGateway implements NotificationsGateway {
         WebPushPermission.prompt => WebPermissionState.prompt,
         WebPushPermission.denied => WebPermissionState.denied,
       },
+      // A browser that would still ask and never was (OPH-500). Once asked and
+      // left unanswered (Safari and Firefox show nothing outside a tap), the
+      // strip's button is the tap it needs.
+      notificationsNotAsked:
+          permission == WebPushPermission.prompt &&
+          await _kv.get(kNotificationsAskedKey) == null,
     );
   }
 

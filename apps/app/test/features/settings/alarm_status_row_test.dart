@@ -18,8 +18,8 @@ import 'settings_nav.dart';
 
 /// A browser that has not been asked yet, and says yes when the test lets it.
 ///
-/// Not "yes on the first ask": the scheduler asks once at start-up, and that
-/// ask must not be the one that fixes it.
+/// Not "yes on the first ask": the scheduler asks by itself at the first alarm,
+/// and that ask must not be the one that fixes it.
 class _AskableBrowser extends FakeNotificationsGateway {
   bool grantOnAsk = false;
   bool allowed = false;
@@ -45,7 +45,75 @@ class _AskableBrowser extends FakeNotificationsGateway {
         );
 }
 
+/// A phone nobody has asked yet (OPH-500).
+class _FreshPhone extends FakeNotificationsGateway {
+  @override
+  Future<AlarmSupport> alarmSupport() async => permissionRequests == 0
+      ? const AlarmSupport(
+          notificationsEnabled: false,
+          criticalAlertsEnabled: false,
+          notificationsNotAsked: true,
+        )
+      : super.alarmSupport();
+}
+
 void main() {
+  testWidgets('a phone nobody asked says so neutrally, and a tap asks — '
+      'notifications and AlarmKit both', (tester) async {
+    tester.view.physicalSize = const Size(1280, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    SharedPreferences.setMockInitialValues({});
+    final store = InMemorySecretStore();
+    await TokenStorage(store).save(fakeSession());
+    final phone = _FreshPhone();
+    final alarmKit = FakeAlarmKitHost(authorized: false)..grantOnRequest = true;
+    final api = FakeApi();
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: awRetry,
+        overrides: [
+          ...syncTestOverrides(
+            notificationsGateway: phone,
+            alarmKitHost: alarmKit,
+          ),
+          secretStoreProvider.overrideWithValue(store),
+          apiClientProvider.overrideWithValue(
+            fakeDio(FakeHttpClientAdapter(api.handle)),
+          ),
+        ],
+        child: const AllisWellApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(phone.permissionRequests, 0, reason: 'no alarm yet, no prompt');
+    expect(find.byKey(const Key('alarm-banner')), findsNothing);
+    await openSettingsGroup(tester, kSettingsNotifications);
+
+    final row = find.byKey(const Key('alarm-status'));
+    expect(
+      find.descendant(of: row, matching: find.textContaining('Not asked yet')),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .widget<Icon>(find.descendant(of: row, matching: find.byType(Icon)))
+          .color,
+      isNull,
+      reason: 'amber is for a problem',
+    );
+
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(phone.permissionRequests, 1);
+    expect(alarmKit.authorizationRequests, 1);
+    expect(
+      find.descendant(of: row, matching: find.textContaining('Ready')),
+      findsOneWidget,
+    );
+  });
+
   // #19 — the row probes on its own rather than through the provider the fix
   // sheet invalidates, so after "Allow notifications" it went on naming the
   // problem the sheet had just fixed.

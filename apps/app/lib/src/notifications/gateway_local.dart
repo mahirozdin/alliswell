@@ -323,6 +323,12 @@ class LocalNotificationsGateway implements NotificationsGateway {
 
   @override
   Future<bool> requestPermissions() async {
+    final granted = await _askOs();
+    await _kv.set(kNotificationsAskedKey, 'true');
+    return granted;
+  }
+
+  Future<bool> _askOs() async {
     final android = _android;
     if (android != null) {
       final notifications = await android.requestNotificationsPermission();
@@ -367,6 +373,7 @@ class LocalNotificationsGateway implements NotificationsGateway {
   @override
   Future<AlarmSupport> alarmSupport() async {
     final pending = await _pendingCount();
+    final notAsked = await _kv.get(kNotificationsAskedKey) == null;
     final android = _android;
     if (android != null) {
       final enabled = await android.areNotificationsEnabled() ?? true;
@@ -376,6 +383,7 @@ class LocalNotificationsGateway implements NotificationsGateway {
         criticalAlertsEnabled: false,
         exactAlarmsEnabled: exact,
         pendingCount: pending,
+        notificationsNotAsked: notAsked,
       );
     }
     try {
@@ -399,6 +407,8 @@ class LocalNotificationsGateway implements NotificationsGateway {
           timeSensitiveEnabled: await _probeTimeSensitive(),
           alarmKitAuthorized: await _probeAlarmKit(),
           pendingCount: pending,
+          notificationsNotAsked: notAsked,
+          alarmKitNotAsked: await _kv.get(kAlarmKitAskedKey) == null,
         );
       }
     } catch (_) {

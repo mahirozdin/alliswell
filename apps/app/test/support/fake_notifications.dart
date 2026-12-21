@@ -10,6 +10,11 @@ class FakeNotificationsGateway implements NotificationsGateway {
   final List<int> cancelled = [];
   bool permissionsRequested = false;
 
+  /// How many times the OS prompt was asked for (OPH-500), and what the
+  /// person does with it: the prompt stays open until this completes.
+  int permissionRequests = 0;
+  Future<bool> Function()? onPermissionRequest;
+
   /// Makes `schedule` throw for the notifications this says yes to — the
   /// round-19 K2 case, where ONE bad request used to abort the whole pass and
   /// leave every later alarm unscheduled.
@@ -46,7 +51,8 @@ class FakeNotificationsGateway implements NotificationsGateway {
   @override
   Future<bool> requestPermissions() async {
     permissionsRequested = true;
-    return true;
+    permissionRequests += 1;
+    return await onPermissionRequest?.call() ?? true;
   }
 
   @override
@@ -129,6 +135,10 @@ class FakeAlarmKitHost implements AlarmKitHost {
   final List<int> cancelled = [];
   final List<int> stopped = [];
   bool authorizationRequested = false;
+  int authorizationRequests = 0;
+
+  /// What the prompt answers (OPH-500); null leaves [authorized] as it is.
+  bool? grantOnRequest;
 
   /// Ids the OS reports as `alerting`.
   final Set<int> alerting = {};
@@ -154,7 +164,8 @@ class FakeAlarmKitHost implements AlarmKitHost {
   @override
   Future<bool> requestAuthorization() async {
     authorizationRequested = true;
-    return authorized;
+    authorizationRequests += 1;
+    return authorized = grantOnRequest ?? authorized;
   }
 
   @override

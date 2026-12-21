@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
-import 'package:flutter/widgets.dart' show AppLifecycleListener;
+import 'package:flutter/widgets.dart'
+    show AppLifecycleListener, AppLifecycleState, WidgetsBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/kv/local_kv.dart';
 import '../core/persisted_prefs.dart';
 import '../features/devices/data/device_api.dart';
 import '../features/devices/providers.dart';
@@ -27,6 +29,7 @@ import 'gateway_local.dart';
 import 'reminder_profile.dart';
 import 'reminder_store.dart';
 import 'sound_store.dart';
+import 'permission_prompts.dart';
 import 'planner.dart' show AlarmInput;
 import 'platform_matrix.dart';
 import 'web_alert_mode.dart';
@@ -297,12 +300,11 @@ final alarmSilenceChosenProvider = Provider<bool>(
 
 /// How many permission prompts are open right now (OPH-393, U-05).
 ///
-/// The scheduler asks for notification (and AlarmKit) permission on start,
-/// and Home probed at the same moment: the strip said "notifications are off"
-/// behind the OS prompt that was asking to turn them on (ios/05), and stayed
-/// there after the person allowed it, because nothing probed again. A count,
-/// not a flag: a scheduler rebuilt mid-prompt asks once more before the first
-/// ask ends.
+/// Home used to probe while the OS prompt was open: the strip said
+/// "notifications are off" behind the prompt that was asking to turn them on
+/// (ios/05), and stayed there after the person allowed it, because nothing
+/// probed again. A count, not a flag: Settings can ask while the first
+/// alarm's prompt is still open.
 class AlarmPermissionAsk extends Notifier<int> {
   @override
   int build() => 0;
@@ -315,6 +317,29 @@ class AlarmPermissionAsk extends Notifier<int> {
 final alarmPermissionAskProvider = NotifierProvider<AlarmPermissionAsk, int>(
   AlarmPermissionAsk.new,
 );
+
+/// This app run's permission prompts (OPH-500), shared by the schedulers built
+/// in it and Settings. Outlives a session on purpose: the OS remembers the
+/// answer for the install, not for the account.
+final alarmPermissionPromptsProvider = Provider<AlarmPermissionPrompts>((ref) {
+  final ask = ref.read(alarmPermissionAskProvider.notifier);
+  return AlarmPermissionPrompts(
+    gateway: ref.watch(notificationsGatewayProvider),
+    alarmKit: ref.watch(alarmKitHostProvider),
+    kv: localKv,
+    log: () => ref.read(alarmLogProvider),
+    // A microtask, because the ask may begin inside a provider's build and
+    // Riverpod refuses a write to another provider from there. The order of
+    // begin/end is kept: microtasks run first-in, first-out.
+    onAsk: (asking) => scheduleMicrotask(() {
+      try {
+        asking ? ask.begin() : ask.end();
+      } on Object {
+        // The container is gone (signed out, test torn down): nothing to hide.
+      }
+    }),
+  );
+});
 
 /// Whether the browser will make a sound whatever the setting says (Firefox).
 /// Asked through the gateway rather than by building a second host: the web
@@ -388,7 +413,10 @@ final alarmSupportProvider = FutureProvider.autoDispose<AlarmSupport>((
     // Never fail silently (NOTIFICATIONS §1): a device that cannot ring properly
     // says so on Home and in Settings — and now leaves a record too (OPH-176),
     // so "it didn't go off" can be checked against what the OS allowed.
-    if (!support.notificationsEnabled || support.exactAlarmsEnabled == false) {
+    // "Never asked" is not a degradation (OPH-500).
+    if (!support.notAskedYet &&
+        (!support.notificationsEnabled ||
+            support.exactAlarmsEnabled == false)) {
       // Fire-and-forget behind its OWN guard: a diagnostic must never change
       // what the probe reports. (It did once, in the making — an unavailable
       // database made the whole probe fail, so a device with alarms OFF looked
@@ -546,10 +574,9 @@ final notificationSchedulerProvider = Provider.autoDispose<NotificationScheduler
         .then<void>((_) {}, onError: (Object _) {}),
   );
 
-  final ask = ref.read(alarmPermissionAskProvider.notifier);
   // The ring overlay reads what this scheduler saw and changed on the
   // AlarmKit lane (#46). A microtask, for the same reason as the permission
-  // ask below; a container already gone has nobody left to tell.
+  // prompts above; a container already gone has nobody left to tell.
   final observedAlarmKit = AlarmKitViewHost(
     alarmKit,
     onView: (rows) => scheduleMicrotask(() {
@@ -564,16 +591,7 @@ final notificationSchedulerProvider = Provider.autoDispose<NotificationScheduler
   scheduler = NotificationScheduler(
     gateway: gateway,
     alarmKit: observedAlarmKit,
-    // A microtask, because `start()` below runs inside this provider's build
-    // and Riverpod refuses a write to another provider from there. The order
-    // of begin/end is kept: microtasks run first-in, first-out.
-    onPermissionAsk: (asking) => scheduleMicrotask(() {
-      try {
-        asking ? ask.begin() : ask.end();
-      } on Object {
-        // The container is gone (signed out, test torn down): nothing to hide.
-      }
-    }),
+    prompts: ref.watch(alarmPermissionPromptsProvider),
     // The one gate (OPH-446): off and unknown plan every urgent alarm as an
     // ordinary notification, on and legacy ring as before.
     alarms: gateAlarms(
@@ -603,6 +621,10 @@ final notificationSchedulerProvider = Provider.autoDispose<NotificationScheduler
       );
       return listener.dispose;
     },
+    inFront: () => switch (WidgetsBinding.instance.lifecycleState) {
+      null || AppLifecycleState.resumed => true,
+      _ => false,
+    },
     // The plan pass pulls and applies first, so a native snooze is in the
     // model before the plan judges the alarm it left behind (OPH-426); a
     // fallback notification goes once a later plan rang the alarm itself.
@@ -615,6 +637,13 @@ final notificationSchedulerProvider = Provider.autoDispose<NotificationScheduler
   );
   unawaited(scheduler.start());
   ref.onDispose(scheduler.dispose);
+  // A team member's device receives the extension's notifications whether or
+  // not they have an alarm of their own, so it is asked without one (OPH-500).
+  // The replica's roster is the sign; a plain build never has a row.
+  final roster = (db.select(db.memberProfiles)..limit(1)).watch().listen((r) {
+    if (r.isNotEmpty) scheduler.askWithoutAlarms();
+  });
+  ref.onDispose(roster.cancel);
 
   final responses = gateway.events.listen(onEvent);
   ref.onDispose(responses.cancel);

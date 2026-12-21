@@ -6,6 +6,7 @@ import 'alarm_overlay.dart'
     show alarmFireAt, alarmStaleWindowFor, ringingAlarms;
 import 'alarmkit.dart';
 import 'alarmkit_identity.dart';
+import 'permission_prompts.dart';
 import 'planner.dart';
 import 'gateway.dart';
 import 'alarm_sound.dart';
@@ -32,8 +33,9 @@ class NotificationScheduler {
     this.snoozePreset = kDefaultSnoozePreset,
     this.maxPending = 40,
     this.onForeground,
+    this.inFront,
     this.refillEvery = const Duration(hours: 6),
-    this.onPermissionAsk,
+    AlarmPermissionPrompts? prompts,
     this.drainActions,
     this.afterPlan,
     this.appliedEventIds,
@@ -41,7 +43,14 @@ class NotificationScheduler {
     Duration? staleWindow,
     DateTime Function()? clock,
   }) : _now = clock ?? (() => DateTime.now().toUtc()),
-       staleWindow = staleWindow ?? alarmStaleWindowFor(profile);
+       staleWindow = staleWindow ?? alarmStaleWindowFor(profile),
+       prompts =
+           prompts ??
+           AlarmPermissionPrompts(
+             gateway: gateway,
+             alarmKit: alarmKit,
+             log: () => log,
+           );
 
   final NotificationsGateway gateway;
   final Stream<List<AlarmInput>> alarms;
@@ -79,14 +88,17 @@ class NotificationScheduler {
   /// binds to `WidgetsBinding`, and a scheduler unit test has none.
   final void Function() Function(void Function() onResume)? onForeground;
 
+  /// Whether the app is on screen now, where a permission prompt belongs: an
+  /// alarm synced in while it is not waits for [onForeground]. Null is yes.
+  final bool Function()? inFront;
+
   /// The safety net behind [onForeground]: how often to re-fill the window
   /// even if nothing happens at all.
   final Duration refillEvery;
 
-  /// Told `true` just before [start] asks the OS for permission and `false`
-  /// once every prompt it shows has been answered (OPH-393): the Home strip
-  /// waits for the answer instead of naming the problem behind the prompt.
-  final void Function(bool asking)? onPermissionAsk;
+  /// The permission prompts of this app run (OPH-500). [start] never opens
+  /// them; the first pass that holds an alarm does ([_askIfDue]).
+  final AlarmPermissionPrompts prompts;
 
   /// Pulls the native action queue and applies it (NOTIFICATIONS §2b.3), run
   /// before every AlarmKit plan so a native snooze is in the model before the
@@ -122,6 +134,7 @@ class NotificationScheduler {
 
   StreamSubscription<List<AlarmInput>>? _subscription;
   Timer? _heartbeat;
+  Timer? _askRetry;
   void Function()? _lifecycle;
   List<AlarmInput> _latest = const [];
 
@@ -130,6 +143,13 @@ class NotificationScheduler {
   bool _applying = false;
   bool _reapplyWanted = false;
   bool _stopped = false;
+
+  /// Whether [start] ran: a background turn ([applyOnce]) never asks.
+  bool _mayAsk = false;
+  bool _askWithoutAlarms = false;
+
+  /// Whether the replica's first list has arrived.
+  bool _heard = false;
   bool _alarmKitSupported = false;
   bool _alarmKitActive = false;
 
@@ -154,9 +174,9 @@ class NotificationScheduler {
   /// Schedule one set and stop (OPH-321) — the whole of what a background
   /// turn does.
   ///
-  /// Deliberately NOT [start]: that one calls `requestPermissions()`, which on
-  /// Android reaches for the `mainActivity` and gets `null` in a background
-  /// engine, and installs a subscription, a heartbeat timer and a lifecycle
+  /// Deliberately NOT [start]: that one lets a pass ask for permission, which
+  /// on Android reaches for the `mainActivity` and gets `null` in a background
+  /// engine, and it installs a subscription, a heartbeat timer and a lifecycle
   /// listener that a process about to exit has no use for. Everything AFTER
   /// those — the plan, the diff, the OS calls — is `_apply`, and that is what
   /// this exposes.
@@ -166,15 +186,32 @@ class NotificationScheduler {
     await _apply();
   }
 
+  /// Never opens a permission prompt by itself (OPH-500): `initialize` is what
+  /// a cold-start tap needs, and the prompts wait for a plan with an alarm.
   Future<void> start() async {
-    onPermissionAsk?.call(true);
+    _mayAsk = true;
     try {
-      await _askForPermissions();
-    } finally {
-      onPermissionAsk?.call(false);
+      await gateway.initialize();
+    } catch (error) {
+      await log?.record(
+        event: AlarmLogEvent.degraded,
+        lane: AlarmLogLane.notification,
+        detail: 'initialize failed: $error',
+      );
     }
+    // The AlarmKit grant is only READ here, and re-read on every apply, so an
+    // answer at the prompt and a later revocation are both noticed (K4).
+    try {
+      _alarmKitSupported = alarmKit != null && await alarmKit!.isSupported();
+      _alarmKitActive = _alarmKitSupported && await alarmKit!.isAuthorized();
+    } catch (_) {
+      _alarmKitSupported = false;
+      _alarmKitActive = false;
+    }
+    if (_stopped) return;
     _subscription = alarms.listen((list) {
       _latest = list;
+      _heard = true;
       _appliedUnseen.clear();
       unawaited(_apply());
     });
@@ -188,32 +225,48 @@ class NotificationScheduler {
     _heartbeat = Timer.periodic(refillEvery, (_) => unawaited(_apply()));
   }
 
-  /// Every prompt [start] shows, in order: notifications, then AlarmKit.
-  Future<void> _askForPermissions() async {
-    try {
-      await gateway.initialize();
-      await gateway.requestPermissions();
-    } catch (error) {
-      await log?.record(
-        event: AlarmLogEvent.degraded,
-        lane: AlarmLogLane.notification,
-        detail: 'initialize failed: $error',
-      );
-    }
-    // iOS 26+ takes the URGENT lane on AlarmKit (breaks through the mute
-    // switch, no entitlement). If it's absent or the user declined, urgent
-    // alarms stay on the time-sensitive notification lane — degraded, never
-    // dropped. Asked ONCE here (this is the prompting call); re-READ on every
-    // apply, so a later revocation is noticed (K4).
-    try {
-      _alarmKitSupported = alarmKit != null && await alarmKit!.isSupported();
-      if (_alarmKitSupported) {
-        _alarmKitActive = await alarmKit!.requestAuthorization();
+  /// This device is notified without an alarm of its own (the extension's
+  /// notifications), so it is asked as soon as the replica has answered.
+  void askWithoutAlarms() {
+    if (_askWithoutAlarms) return;
+    _askWithoutAlarms = true;
+    // Before the first list a pass would cancel every alarm the OS holds.
+    if (_heard) unawaited(_apply());
+  }
+
+  /// Opens this run's permission prompts when the plan first holds an alarm
+  /// (OPH-500), and waits for the answer: the pass that asked schedules what
+  /// it asked for. A pass of a rebuilt scheduler waits for the same answer.
+  ///
+  /// Not while an alarm rings: a system prompt on top of the ring screen hides
+  /// the buttons that silence it. The answered alarm leaves the list, which is
+  /// the next pass; [_askRetry] covers one nobody answers.
+  Future<void> _askIfDue() async {
+    if (!_mayAsk) return;
+    if (!prompts.asked) {
+      final now = _now();
+      final planned =
+          _askWithoutAlarms ||
+          planNotifications(
+            alarms: _latest,
+            now: now,
+            privacyMode: true,
+            maxPending: 1,
+            profile: profile,
+          ).isNotEmpty;
+      if (!planned || !(inFront?.call() ?? true)) return;
+      final ringing = ringingAlarms(_latest, now, staleAfter: staleWindow);
+      if (ringing.isNotEmpty) {
+        final over = alarmFireAt(ringing.last).add(staleWindow);
+        _askRetry?.cancel();
+        _askRetry = Timer(
+          over.difference(now) + const Duration(seconds: 1),
+          () => unawaited(_apply()),
+        );
+        return;
       }
-    } catch (_) {
-      _alarmKitSupported = false;
-      _alarmKitActive = false;
     }
+    await prompts.once();
   }
 
   /// [eventId]'s write just committed outside this scheduler's own drain —
@@ -226,6 +279,7 @@ class NotificationScheduler {
   void dispose() {
     _stopped = true;
     _heartbeat?.cancel();
+    _askRetry?.cancel();
     _lifecycle?.call();
     unawaited(_subscription?.cancel());
   }
@@ -263,6 +317,9 @@ class NotificationScheduler {
         // Nothing to schedule onto yet; the diff below will simply fail loudly
         // into the log rather than silently doing nothing.
       }
+
+      await _askIfDue();
+      if (_stopped) return; // rebuilt or signed out under the open prompt
 
       final now = _now();
       // Resolve the chosen sounds first: the name is part of each id's content
