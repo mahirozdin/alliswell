@@ -51,8 +51,11 @@ made, when a task was completed, which door wrote it.
    with Firebase configured, never the web app or a self-hosted build, sends four events without
    content: which first-run choice was tapped, which kind of item came first, whether notifications
    were allowed, and that a day's plan was finished. Values come from fixed lists; there is no
-   title, text or id, and an account id is never set. Settings ▸ About has a switch that stops all
-   collection. The two sources are never joined.
+   title, text or id, and an account id is never set; screens are not reported, because a route
+   holds ids. Settings ▸ About has a switch that stops all of Analytics, the SDK's own events
+   included; crash and performance reports are not usage statistics and keep their own rule
+   (FIREBASE.md §3). `check:analytics-events` holds the app to the list. The two sources are never
+   joined.
 
 ## Alternatives considered
 
@@ -77,4 +80,6 @@ made, when a task was completed, which door wrote it.
   file leaves the import door with its import version (`NOTE_VERSION_PROTECTED_DAYS`, a year).
 - Two small overcounts are accepted: splitting a repeating task ("this and following"), and
   stopping one while keeping its current occurrence, each look like one more item.
+- The app's helpers for an account id, a screen observer and one switch over all three collectors
+  (`setUser`, `navigatorObserver`, `setCollectionEnabled`, ADR-0025) were never called and are gone.
 - In a cohort of exactly six, `>4` can only mean five.

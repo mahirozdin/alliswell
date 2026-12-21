@@ -121,31 +121,49 @@ file instead.
 For a build with no telemetry at all, delete the config files. That is the whole
 procedure — the app reports itself unconfigured and runs.
 
-To keep Firebase but stop collection at runtime (a privacy toggle, a regional
-build), call:
+To keep Firebase (push, say) in a build that must not collect, pass it to the
+bootstrap in `lib/main.dart`; it switches Analytics, Crashlytics and Performance off
+together:
 
 ```dart
-await AwFirebase.setCollectionEnabled(false);
+await AwFirebase.bootstrap(collectionEnabled: false);
 ```
 
-It reaches Analytics, Crashlytics and Performance together.
+**The person's own switch** is Settings ▸ About ▸ "Usage statistics" (OPH-508). It covers
+**Analytics only**: our events and everything the SDK collects by itself. It takes effect
+at once, is stored on the device (`alliswell_usage_stats`) and is read at the next start
+before the first event; the native SDK remembers it as well. Crashlytics and Performance
+do not listen to it. A build without Analytics does not show it.
 
 ## 4. What is actually collected
 
-This has to stay in step with [PRIVACY.md](PRIVACY.md) — if you change one,
-change the other.
+This has to stay in step with [PRIVACY.md](PRIVACY.md) and
+[PRIVACY.tr.md](PRIVACY.tr.md) — if you change one, change the others.
 
-- **Analytics** — screen names, app version, coarse device model, country-level
-  region, and the events the app logs explicitly. `AwFirebase.setUser()` attaches
-  **AllisWell's own ULID**, never an e-mail address and never anything a user
-  typed.
-- **Crashlytics** — stack traces, OS and device model, and the same ULID. Task
-  titles, note bodies and file names are never attached to a report.
-- **Performance** — network request durations by URL pattern, and screen render
-  times. No request bodies.
-- **Auth** — when a user signs in with Google or Apple, that identity is also
-  registered in Firebase Auth so a crash report can name the account. The
-  AllisWell session does not depend on it (ADR-0026).
+- **Analytics** — on iOS, Android and macOS; never on the web, even with options built in.
+  Four events, each with at most one value from a fixed list
+  ([ADR-0075](adr/0075-product-metrics-from-the-operators-own-database.md)):
+
+  | Event | Value | When |
+  | --- | --- | --- |
+  | `first_run_choice` | `kind`: task, alarm, note | one of the empty Home's three choices is tapped |
+  | `first_item_created` | `kind`: task, alarm, note | the first item made by hand on this device, once per account; synced and imported items never count |
+  | `notif_permission` | `result`: granted, denied | after the app asked, when the answer is not the one last sent |
+  | `today_done` | none | today's plan is done, once a day per device |
+
+  The SDK adds its own: first open, sessions, updates, app version, device model, system
+  version, language, country, a random installation id and, on Android, the advertising
+  id. No screen names (a route holds ids), no user id, no user property.
+  `npm run check:analytics-events` holds the code to this list. An account that existed
+  before the version that brought the events reports its next handmade item once.
+- **Crashlytics** — the error, stack traces, OS and device model, a random installation id.
+  No account id is set, and we attach nothing a person wrote.
+- **Performance** — app start and screen render times, and the address, duration and size of
+  the network requests the native SDK sees. No request bodies.
+- **Cloud Messaging** — the device's push token (§1).
+- **Auth** — when a user signs in with Google or Apple, that identity is also registered in
+  Firebase Auth. The AllisWell session does not depend on it (ADR-0026), and no report names
+  the account, so it serves nothing today (OPH-510).
 
 Self-hosters: your instance's users are **your** data subjects. If you enable
 Analytics on a fork you are the controller of what it collects, and your own

@@ -18,6 +18,7 @@ class AlarmPermissionPrompts {
     this.kv,
     this.log,
     this.onAsk,
+    this.onAnswered,
   });
 
   final NotificationsGateway gateway;
@@ -34,6 +35,10 @@ class AlarmPermissionPrompts {
   /// them has been answered (OPH-393): the Home strip waits for the answer
   /// instead of naming the problem behind the prompt.
   final void Function(bool asking)? onAsk;
+
+  /// Told once the notification prompt was answered, whatever the answer; the
+  /// OS holds it. Never waited for.
+  final void Function()? onAnswered;
 
   Future<void>? _run;
 
@@ -52,6 +57,7 @@ class AlarmPermissionPrompts {
     try {
       try {
         await gateway.requestPermissions();
+        onAnswered?.call();
       } catch (error) {
         await log?.call()?.record(
           event: AlarmLogEvent.degraded,

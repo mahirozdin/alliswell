@@ -199,6 +199,8 @@
       "confirm": "Sil ve çıkış yap"
     },
     "aboutBody": "Kaynak kodu erişilebilir (source-available), kendi sunucunda barındırılan üretkenlik merkezi — görevler, projeler, notlar, takvim ve hatırlatıcılar.",
+    "usageStats": "Kullanım istatistikleri",
+    "usageStatsSub": "Google Analytics'e giden birkaç sayım; yazdıkların ve hesabın gitmez. Çökme ve performans raporları bunun dışındadır.",
     "language": {
       "title": "Dil",
       "system": "Sistem varsayılanı"

@@ -200,6 +200,8 @@
       "confirm": "Delete and sign out"
     },
     "aboutBody": "Source-available, self-hosted productivity hub — tasks, projects, notes, calendar and reminders.",
+    "usageStats": "Usage statistics",
+    "usageStatsSub": "A few counts sent to Google Analytics, never what you write or which account it is. Crash and performance reports are separate.",
     "language": {
       "title": "Language",
       "system": "System default"

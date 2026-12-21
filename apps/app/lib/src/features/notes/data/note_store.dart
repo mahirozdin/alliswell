@@ -98,10 +98,14 @@ String plainTextFromDelta(List<Map<String, dynamic>>? ops) {
 /// Local-first note access (OPH-054). Search is a case-insensitive substring
 /// scan over title+plainText — the offline stand-in for server FULLTEXT.
 class NoteStore {
-  NoteStore(this._db, this._poke);
+  NoteStore(this._db, this._poke, {this.onCreated});
 
   final AwDatabase _db;
   final void Function() _poke;
+
+  /// Told after a note was made on this device by hand — never for one that
+  /// was synced or imported.
+  final void Function()? onCreated;
 
   /// The note ids that are a project's README (OPH-109). README notes live in
   /// their project's Overview, so the ordinary notes lists hide them; only the
@@ -248,7 +252,13 @@ class NoteStore {
     return _detail(record, links);
   }
 
-  Future<String> create(String workspaceId, Map<String, dynamic> body) async {
+  /// [imported]: the text came out of a file rather than from the person, so
+  /// it is not something they made here ([onCreated] stays quiet).
+  Future<String> create(
+    String workspaceId,
+    Map<String, dynamic> body, {
+    bool imported = false,
+  }) async {
     final id = newUlid();
     // ADR-0033: one canonical field, so one derivation. `contentDelta` is not
     // read here at all — nothing in the app writes one.
@@ -285,6 +295,7 @@ class NoteStore {
       );
     });
     _poke();
+    if (!imported) onCreated?.call();
     return id;
   }
 

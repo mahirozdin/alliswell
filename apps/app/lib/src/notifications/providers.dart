@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart'
     show AppLifecycleListener, AppLifecycleState, WidgetsBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/firebase/usage_providers.dart';
 import '../core/kv/local_kv.dart';
 import '../core/persisted_prefs.dart';
 import '../features/devices/data/device_api.dart';
@@ -324,8 +325,10 @@ final alarmPermissionAskProvider = NotifierProvider<AlarmPermissionAsk, int>(
 /// answer for the install, not for the account.
 final alarmPermissionPromptsProvider = Provider<AlarmPermissionPrompts>((ref) {
   final ask = ref.read(alarmPermissionAskProvider.notifier);
+  final gateway = ref.watch(notificationsGatewayProvider);
+  final usage = ref.watch(usageStatsProvider);
   return AlarmPermissionPrompts(
-    gateway: ref.watch(notificationsGatewayProvider),
+    gateway: gateway,
     alarmKit: ref.watch(alarmKitHostProvider),
     kv: localKv,
     log: () => ref.read(alarmLogProvider),
@@ -339,6 +342,20 @@ final alarmPermissionPromptsProvider = Provider<AlarmPermissionPrompts>((ref) {
         // The container is gone (signed out, test torn down): nothing to hide.
       }
     }),
+    // OPH-508. The probe, not the request's own answer: on Android that is
+    // false when only "Alarms & reminders" was refused.
+    onAnswered: usage == null
+        ? null
+        : () => unawaited(() async {
+            try {
+              final support = await gateway.alarmSupport();
+              await usage.notifPermission(
+                granted: support.notificationsEnabled,
+              );
+            } on Object {
+              // Nothing to count.
+            }
+          }()),
   );
 });
 

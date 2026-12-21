@@ -11,6 +11,7 @@ import '../../core/day_boundary.dart';
 import '../../core/recurrence.dart';
 import '../../core/recurrence_text.dart';
 import '../../core/error_messages.dart';
+import '../../core/firebase/usage_providers.dart';
 import '../../core/fold.dart';
 import '../../core/list_sort.dart';
 import '../../core/pending_deletes.dart';
@@ -200,6 +201,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   /// tapped. Each opens a real creation; nothing is saved here, and the answer
   /// is not kept.
   void _onFirstItem(HomeFirstItem item) {
+    unawaited(ref.read(usageStatsProvider)?.firstRunChoice(item.name));
     switch (item) {
       case HomeFirstItem.task:
         // What is already typed is the person's own; the example yields.
@@ -715,9 +717,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     if (t.tagIds.contains(tagFilter)) t,
                 ];
           final now = DateTime.now();
-          final doneToday =
-              ref.watch(completedSinceProvider(awStartOfDay(now))).value ??
-              const <Task>[];
+          final completedToday = awWithoutPending(
+            ref.watch(completedSinceProvider(awStartOfDay(now))).value ??
+                const <Task>[],
+            ref.watch(pendingDeletesProvider),
+            (t) => t.id,
+          );
           final groups = groupTasksForHome(
             visible,
             now: now,
@@ -730,14 +735,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               kTaskSortChoices,
             ),
             // OPH-504: a filtered list cannot say the whole day is done.
-            completed: tagFilter != null
-                ? const []
-                : awWithoutPending(
-                    doneToday,
-                    ref.watch(pendingDeletesProvider),
-                    (t) => t.id,
-                  ),
+            completed: tagFilter != null ? const [] : completedToday,
           );
+          // OPH-508: a day whose plan is done, once. An empty Home says so in
+          // its own words ("all caught up") instead of the line.
+          if (tagFilter == null &&
+              (groups.any((g) => g.doneToday > 0) ||
+                  (groups.isEmpty && completedToday.isNotEmpty))) {
+            unawaited(ref.read(usageStatsProvider)?.todayDone(now));
+          }
           _sectionOfTask = {
             for (final group in groups)
               for (final item in group.items)

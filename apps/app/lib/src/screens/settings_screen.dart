@@ -8,6 +8,7 @@ import 'package:markdown_forge/markdown_forge.dart';
 import '../core/app_version.dart';
 import '../core/date_format.dart';
 import '../core/date_input.dart';
+import '../core/firebase/usage_providers.dart';
 import '../core/persisted_prefs.dart';
 import '../core/server_url.dart' show prettyServerUrl;
 import '../features/ai/ui/ai_settings_card.dart';
@@ -414,7 +415,10 @@ class SettingsScreen extends ConsumerWidget {
                 // Read from the bundle, not retyped — a hardcoded string here
                 // silently lied about the version for three releases.
                 applicationVersion: ref.watch(appVersionProvider),
-                aboutBoxChildren: [Text('settings.aboutBody'.tr())],
+                aboutBoxChildren: [
+                  Text('settings.aboutBody'.tr()),
+                  const _UsageStatsRow(),
+                ],
               ),
             ],
           ),
@@ -476,6 +480,26 @@ class _AccountAddress extends StatelessWidget {
 }
 
 /// One row of the index: icon, name, and what it holds.
+/// "Usage statistics" (OPH-508, DESIGN §32 S2): the About box's one switch,
+/// there only where the build has Analytics to switch.
+class _UsageStatsRow extends ConsumerWidget {
+  const _UsageStatsRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final enabled = ref.watch(usageStatsSwitchProvider);
+    if (enabled == null) return const SizedBox.shrink();
+    return SwitchListTile(
+      key: const Key('settings-usage-stats'),
+      contentPadding: EdgeInsets.zero,
+      title: Text('settings.usageStats'.tr()),
+      subtitle: Text('settings.usageStatsSub'.tr()),
+      value: enabled,
+      onChanged: ref.read(usageStatsSwitchProvider.notifier).set,
+    );
+  }
+}
+
 class _GroupRow extends StatelessWidget {
   const _GroupRow({
     required this.keyName,

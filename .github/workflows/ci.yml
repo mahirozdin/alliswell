@@ -93,6 +93,13 @@ jobs:
       - name: Policy — a push payload names rows, never what they say
         run: npm run check:push-payload
 
+      # OPH-508: docs/PRIVACY.md names the four events the official builds send
+      # and says no account id goes with them. This diffs the app's enum against
+      # the agreed list and fails on any other way out: a user id, a user
+      # property, a screen name, a second file that reaches the plugin.
+      - name: Policy — Analytics gets the agreed events and nobody's id
+        run: npm run check:analytics-events
+
       # OPH-317: §3 once described a web permission flow no line of code
       # performed, for months — issue #16. The table is rendered from the
       # declaration `AwPushMessaging` obeys, so prose and binary cannot drift.

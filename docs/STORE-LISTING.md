@@ -164,7 +164,7 @@ NO PAID TIER. NO ADS.
 
 There is no subscription and nothing locked behind one, and there is no advertising, attribution or fingerprinting SDK. We do not sell or rent your data, and we never share it for advertising.
 
-The app does send crash reports and basic usage and performance diagnostics to Firebase, tagged with a random account id, so we can fix what breaks. The content you write — task titles, note bodies, file names — is never attached to any of it, and self-hosted builds send none of it.
+The app does send crash reports and basic usage and performance diagnostics to Firebase, without your account id, so we can fix what breaks. The content you write — task titles, note bodies, file names — is never attached to any of it, and self-hosted builds send none of it.
 
 You can delete your account and everything in it from Settings, in the app, without asking us.
 
@@ -173,7 +173,7 @@ Privacy policy: https://alliswell.space/privacy
 Source code: https://github.com/mahirozdin/alliswell
 ```
 
-**(3151 / 4000)**
+**(3569 / 4000)**
 
 ### 1.5 Keywords (≤ 100 characters total, comma-separated, no spaces after commas)
 
@@ -296,8 +296,9 @@ Target: **4+ / Ages 4 and up.** Answer every content question with **None**.
 - **Third-party analytics / advertising / tracking:** the app ships **no
   advertising, attribution or fingerprinting SDK**, but since 1.1.0 it does ship
   **Firebase Analytics, Crashlytics and Performance** (ADR-0025) — declare
-  _Diagnostics_ and _Usage Data_, "Linked to You" via the random account id,
-  **not used for tracking**. `apps/app/ios/Runner/PrivacyInfo.xcprivacy` declares
+  _Diagnostics_ and _Usage Data_, **not used for tracking**. The app attaches no
+  account id to them (OPH-508); the ad id and the Firebase Auth copy are OPH-510.
+  `apps/app/ios/Runner/PrivacyInfo.xcprivacy` declares
   `NSPrivacyTracking = false` with an empty tracking-domains list, which stays
   accurate: none of it follows the user across other companies' apps or sites.
   Answer **No** to App Tracking Transparency — do not add the ATT prompt.
@@ -489,7 +490,7 @@ The whole app and server are public on GitHub, and you can run the entire stack 
 
 There is no subscription and nothing locked behind one, and there is no advertising, attribution or fingerprinting SDK. We do not sell or rent your data, and we never share it for advertising.
 
-The app does send crash reports and basic usage and performance diagnostics to Firebase, tagged with a random account id, so we can fix what breaks. The content you write — task titles, note bodies, file names — is never attached to any of it, and self-hosted builds send none of it.
+The app does send crash reports and basic usage and performance diagnostics to Firebase, without your account id, so we can fix what breaks. The content you write — task titles, note bodies, file names — is never attached to any of it, and self-hosted builds send none of it.
 
 You can delete your account and everything in it from Settings, in the app, without asking us.
 
@@ -499,7 +500,7 @@ Privacy policy: https://alliswell.space/privacy
 Support: https://alliswell.space/support
 ```
 
-**(2980 / 4000)**
+**(3387 / 4000)**
 
 ### 2.4 Category and tags
 
@@ -804,7 +805,7 @@ Uygulamanın ve sunucunun tamamı GitHub'da açık; tek bir docker compose komut
 
 Abonelik yok, kilitli özellik yok; uygulamada reklam, ilişkilendirme veya parmak izi kütüphanesi yok. Verinizi satmıyor, kiralamıyor ve reklam için kimseyle paylaşmıyoruz.
 
-Uygulama, bozulanı düzeltebilmemiz için çökme raporlarını ve temel kullanım/performans ölçümlerini Firebase'e gönderir; bunlar rastgele bir hesap kimliğiyle etiketlenir. Yazdığınız içerik — görev başlıkları, not gövdeleri, dosya adları — hiçbirine eklenmez ve kendi sunucunuzda çalıştırdığınız sürümler bunların hiçbirini göndermez.
+Uygulama, bozulanı düzeltebilmemiz için çökme raporlarını ve temel kullanım/performans ölçümlerini Firebase'e gönderir; hesap kimliğiniz bunlara eklenmez. Yazdığınız içerik — görev başlıkları, not gövdeleri, dosya adları — hiçbirine eklenmez ve kendi sunucunuzda çalıştırdığınız sürümler bunların hiçbirini göndermez.
 
 Hesabınızı ve içindeki her şeyi, bize sormadan, Ayarlar'dan silebilirsiniz.
 
@@ -813,7 +814,7 @@ Gizlilik politikası: https://alliswell.space/privacy
 Kaynak kodu: https://github.com/mahirozdin/alliswell
 ```
 
-**(3155 / 4000)**
+**(3645 / 4000)**
 
 **Yenilikler (0.4.0)**
 
@@ -929,7 +930,7 @@ Uygulamanın ve sunucunun tamamı GitHub'da açık; tek bir docker compose komut
 
 Abonelik yok, kilitli özellik yok; uygulamada reklam, ilişkilendirme veya parmak izi kütüphanesi yok. Verinizi satmıyor, kiralamıyor ve reklam için kimseyle paylaşmıyoruz.
 
-Uygulama, bozulanı düzeltebilmemiz için çökme raporlarını ve temel kullanım/performans ölçümlerini Firebase'e gönderir; bunlar rastgele bir hesap kimliğiyle etiketlenir. Yazdığınız içerik — görev başlıkları, not gövdeleri, dosya adları — hiçbirine eklenmez ve kendi sunucunuzda çalıştırdığınız sürümler bunların hiçbirini göndermez.
+Uygulama, bozulanı düzeltebilmemiz için çökme raporlarını ve temel kullanım/performans ölçümlerini Firebase'e gönderir; hesap kimliğiniz bunlara eklenmez. Yazdığınız içerik — görev başlıkları, not gövdeleri, dosya adları — hiçbirine eklenmez ve kendi sunucunuzda çalıştırdığınız sürümler bunların hiçbirini göndermez.
 
 Hesabınızı ve içindeki her şeyi, bize sormadan, Ayarlar'dan silebilirsiniz.
 
@@ -939,7 +940,7 @@ Gizlilik politikası: https://alliswell.space/privacy
 Destek: https://alliswell.space/support
 ```
 
-**(3089 / 4000)**
+**(3512 / 4000)**
 
 **Yenilikler (0.4.0)** — Play'in "Yenilikler" alanı **≤ 500 karakter**; App
 Store'un 4000 karakterlik metnini buraya olduğu gibi yapıştırmayın.
@@ -1055,12 +1056,11 @@ the current state, not the original one.
 **New since Firebase landed (Epic 21) — both stores ask, and both answers changed:**
 
 - [ ] **Play ▸ Data safety** must now declare Firebase: crash logs, diagnostics
-      and app interactions, collected and shared with Google, tied to a user id,
-      not used for advertising. §2.6's answers were written before Crashlytics
+      and app interactions, collected and shared with Google, no account id
+      attached (OPH-508), not used for advertising. §2.6's answers were written before Crashlytics
       and Analytics existed and are now incomplete.
 - [ ] **Apple ▸ App privacy** needs the matching nutrition labels: _Diagnostics_
-      and _Usage Data_, "Linked to You" via the account id, "Not used for
-      tracking".
+      and _Usage Data_, "Not used for tracking"; no account id is attached.
 - [ ] **Sign in with Apple** must be enabled as a capability on the App ID, and
       `SIGN_IN_*` set on the production API — otherwise the buttons ship and the
       server answers 503. See docs/FIREBASE.md and ADR-0026.

@@ -11,7 +11,7 @@
 
 **Diller:** **Türkçe** · [English](PRIVACY.md)
 
-**Son güncelleme: 17.10.2026**
+**Son güncelleme: 22.12.2026**
 
 Bu metin, AllisWell'in hangi verileri neden işlediğini ve bu konuda neler
 yapabileceğinizi anlatır. AllisWell uygulamaları ile <https://alliswell.space>
@@ -196,32 +196,52 @@ işletmeci sağlamış olabilir — neyi yapılandırdığını işletmecinize s
 
 Hizmeti çalıştırmak için gereken altyapı dışında kimseyle. Açıkça belirtelim:
 
-- **Çökme raporlama, analitik ve performans için Firebase kullanıyoruz**;
-  başka hiçbir şey için değil. Veri işleyen Google'dır. Giden veriler:
-  - **Crashlytics** — hata yığını (stack trace), işletim sistemi ve cihaz
-    modeli, uygulama sürümü.
-  - **Analitik (Google Analytics for Firebase)** — ekran adları, uygulama
-    sürümü, kaba cihaz modeli, ülke düzeyinde bölge ve "bir görev oluşturuldu"
-    gibi birkaç olay. Görevin ne yazdığı değil.
-  - **Performans** — isteklerin ve ekranların ne kadar sürdüğü.
+- **Resmî iOS, Android ve macOS uygulamaları Firebase kullanır**; veri işleyen
+  Google'dır. Giden veriler:
+  - **Kullanım istatistikleri (Google Analytics for Firebase)** — yalnızca dört
+    olay; her birinde en fazla, sabit bir listeden tek bir kelime vardır: boş Ana
+    sayfadaki seçeneklerden hangisine dokunduğunuz (görev, alarm ya da not); cihazda
+    elle oluşturduğunuz ilk öğenin bu üçünden hangisi olduğu, hesap başına bir kez;
+    uygulama sorduktan sonra bildirimlere izin verilip verilmediği; ve bir günün
+    planının bittiği, günde bir kez. Google'ın kiti kendiliğinden şunları ekler:
+    uygulamanın ilk açılışı, oturumları ve güncellemeleri, uygulama sürümü, cihaz
+    modeli, sistem sürümü, dil, bağlantınızın geldiği ülke, kuruluma ait rastgele bir
+    kimlik ve Android'de, Android ayarlarından silmediyseniz, cihazın reklam kimliği.
+    Hangi ekranları açtığınızı bildirmeyiz.
+  - **Çökme raporları (Crashlytics)** — hata ve hata yığını (stack trace), sistem ve
+    cihaz modeli, uygulama sürümü, kuruluma ait rastgele bir kimlik.
+  - **Performans** — uygulamanın ne kadar sürede açıldığı ve çizildiği; görebildiği
+    ağ isteklerinin adresi, süresi ve boyutu, hiçbir zaman içeriği değil.
+  - **Anlık bildirim iletimi (Cloud Messaging)** — cihaz için bir bildirim belirteci
+    (push token); bir bildirimin ne taşıdığı "Hatırlatıcılar ve bildirimler"
+    bölümünde yazılıdır.
+  - **Google ya da Apple ile giriş (Firebase Authentication)** — bunlardan birini
+    kullanırsanız uygulama o girişi, sağlayıcının ilettiği e-posta adresi ve adla
+    birlikte oraya da kaydeder. AllisWell hesabınız için gerekli değildir ve hesabınızla
+    birlikte kendiliğinden silinmez: **info@bubiapps.com** adresine yazın, silelim.
 
-  Bunların her biri, gönderdiğiniz bir hata bildirimiyle eşleştirilebilsin diye
-  AllisWell **hesap kimliğinizle** etiketlenir. O kimlik rastgele bir dizedir;
-  e-posta adresiniz değildir ve **yazdığınız içerik — görev başlıkları, not
-  gövdeleri, dosya adları — bunların hiçbirine eklenmez.**
+  Kullanım istatistikleri, çökme ve performans raporları AllisWell hesap kimliğinizi
+  hiçbir zaman taşımaz ve **yazdığınız içeriği — görev başlıkları, not gövdeleri,
+  dosya adları — bunların hiçbirine eklemeyiz.**
 
+- **Kullanım istatistiklerini kapatabilirsiniz**: Ayarlar → Hakkında → Kullanım
+  istatistikleri. Yukarıda kullanım istatistikleri başlığında sayılanların tamamını,
+  yani dört olayımızı ve Google'ın kitinin kendiliğinden topladıklarını, o anda
+  durdurur ve siz yeniden açana kadar o cihazda kapalı kalır. Çökme raporlarını,
+  performansı, bildirim iletimini ve girişi kapsamaz.
 - **Reklam, atıf (attribution) veya parmak izi çıkarma aracı yoktur**;
   uygulamada da API'de de. Verilerinizi satmıyor, kiralamıyoruz; reklam amacıyla
   kimseyle paylaşmıyoruz.
-- **Kendi sunucunuzda derlediğiniz sürümlerde bunların hiçbiri yoktur.**
+- **Web uygulamasında ve kendi derlediğiniz sürümlerde bunların hiçbiri yoktur.**
   Firebase yapılandırması herkese açık kaynak kodunda değildir; depodan
   derlenen bir sürümde ne analitik ne çökme raporlama bulunur (docs/FIREBASE.md).
+  Mağazalardaki resmî uygulamalarda, hangi sunucuya bağlı olurlarsa olsunlar vardır.
 - Hakkınızda profil çıkarmıyoruz ve sizin için hukuki sonuç doğuran ya da benzer
   ölçüde etkili otomatik kararlar almıyoruz.
 
 Çalıştığımız veri işleyenler: sunucu ve veritabanı barındırma hizmetimiz,
-yüklediğiniz dosyalar için Cloudflare R2, yukarıdaki çökme ve kullanım
-raporlaması için **Google (Firebase)** ve — yalnızca bağlarsanız — takvim
+yüklediğiniz dosyalar için Cloudflare R2, yukarıda sayılanlar
+için **Google (Firebase)** ve — yalnızca bağlarsanız — takvim
 eşitlemesi için Google, Apple (iCloud) ya da belirttiğiniz CalDAV sunucusu ile **seçtiğiniz yapay zekâ sağlayıcısı** (Anthropic,
 OpenAI, Google Gemini, OpenRouter veya yerel kalan kendi Ollama'nız). Cloudflare,
 Google ve bulut yapay zekâ sağlayıcıları uluslararası olduğundan, bu verilerin

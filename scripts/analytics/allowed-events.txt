@@ -1,0 +1,9 @@
+first_item_created.kind=alarm
+first_item_created.kind=note
+first_item_created.kind=task
+first_run_choice.kind=alarm
+first_run_choice.kind=note
+first_run_choice.kind=task
+notif_permission.result=denied
+notif_permission.result=granted
+today_done

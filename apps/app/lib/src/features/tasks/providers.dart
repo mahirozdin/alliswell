@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 
 import '../../core/api_exception.dart';
 import '../../core/day_boundary.dart';
+import '../../core/firebase/usage_providers.dart';
 import '../../sync/providers.dart';
 import '../auth/providers.dart' show apiClientProvider;
 import '../ee/assignments_providers.dart';
@@ -22,13 +23,16 @@ export 'data/task_scope.dart' show TaskScope;
 /// Local-first store (OPH-054): reads watch the drift replica, writes are
 /// optimistic + outbox'd, and the sync engine converges with the server in
 /// the background.
-final taskStoreProvider = Provider<TaskStore>(
-  (ref) => TaskStore(
+final taskStoreProvider = Provider<TaskStore>((ref) {
+  final userId = ref.watch(currentUserIdProvider);
+  final first = firstItemReporter(ref.watch(usageStatsProvider), userId);
+  return TaskStore(
     ref.watch(databaseProvider),
     () => pokeSync(ref),
-    userId: ref.watch(currentUserIdProvider),
-  ),
-);
+    userId: userId,
+    onCreated: ({required urgent}) => first?.call(urgent ? 'alarm' : 'task'),
+  );
+});
 
 /// The series store (OPH-207): rules are local-first like everything else, but
 /// the OCCURRENCES are server-owned — the client never generates one.

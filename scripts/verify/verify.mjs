@@ -111,6 +111,12 @@ const steps = [
     'npm run -s check:push-payload',
     under('apps/api/src/lib/push/', 'scripts/push/'),
   ),
+  // OPH-508: what the official builds tell Analytics is the agreed list.
+  gate(
+    'analytics-events',
+    'npm run -s check:analytics-events',
+    under('apps/app/lib/', 'scripts/analytics/'),
+  ),
   gate(
     'notify-matrix',
     'npm run -s check:notify-matrix',
