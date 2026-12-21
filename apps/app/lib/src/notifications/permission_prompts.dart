@@ -41,6 +41,8 @@ class AlarmPermissionPrompts {
   final void Function()? onAnswered;
 
   Future<void>? _run;
+  Future<void>? _notifications;
+  int _open = 0;
 
   /// Whether this app run has asked already.
   bool get asked => _run != null;
@@ -48,13 +50,29 @@ class AlarmPermissionPrompts {
   /// Asks unless this run has; either way completes with the answer.
   Future<void> once() => _run ?? ask();
 
+  /// [once], but completes with the notification answer alone: what the
+  /// notification lane needs is known then, and AlarmKit's prompt may stay
+  /// open for as long as nobody looks at the phone ([pending]).
+  Future<void> notificationsOnce() {
+    if (_run == null) unawaited(ask());
+    return _notifications!;
+  }
+
+  /// The run that still has a prompt open, or null.
+  Future<void>? get pending => _open > 0 ? _run : null;
+
   /// Asks now, on the person's own request. Nothing is awaited before the
   /// gateway call: Safari shows its prompt only from inside the tap.
-  Future<void> ask() => _run = _ask();
+  Future<void> ask() {
+    final answered = Completer<void>();
+    _notifications = answered.future;
+    return _run = _ask(answered);
+  }
 
-  Future<void> _ask() async {
-    onAsk?.call(true);
+  Future<void> _ask(Completer<void> answered) async {
+    _open += 1;
     try {
+      onAsk?.call(true);
       try {
         await gateway.requestPermissions();
         onAnswered?.call();
@@ -65,6 +83,7 @@ class AlarmPermissionPrompts {
           detail: 'permission request failed: $error',
         );
       }
+      answered.complete();
       // iOS 26+ takes the URGENT lane on AlarmKit (breaks through the mute
       // switch, no entitlement). Declined, urgent alarms stay on the
       // time-sensitive notification lane — degraded, never dropped. The
@@ -79,6 +98,8 @@ class AlarmPermissionPrompts {
         // No lane to authorize.
       }
     } finally {
+      _open -= 1;
+      if (!answered.isCompleted) answered.complete();
       onAsk?.call(false);
     }
   }
