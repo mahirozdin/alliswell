@@ -7,8 +7,11 @@
 
 ## İlk değer, günün sonu, kendi verin (2026-12-22, Epic 39)
 
-Hepsi **NOT RUN**: işler Vitest ve `flutter test` ile kapandı. Tasarım: ADR-0074…0076, DESIGN §20 C6,
-§32 S8, §50 F3.
+İşler Vitest ve `flutter test` ile kapandı. Tasarım: ADR-0074…0076, DESIGN §20 C6, §32 S8, §50 F3.
+iPhone 18 Pro simülatöründe (iOS 27.2, TR) görüldü: kayıt → tur → Alarm → izin sorusu yalnız o anda →
+alarm dakikasında çaldı → "Bugünün planı tamam · 1 görev" → Tamamlananlar → zip hazır. Bu simülatör
+AlarmKit'i sormadan reddediyor (boş bir deneme uygulamasında da), o yüzden AlarmKit yarısı ve aşağıdaki
+satırlar gerçek cihazda **NOT RUN**.
 
 - OPH-500/501 — **iPhone (iOS 26+) ve Android 13+, temiz kurulum, yeni hesap** (NOT RUN): açılışta izin sorusu ve Ana sayfada uyarı şeridi yok, Ayarlar ▸ Bildirimler "Henüz sorulmadı" diyor. Ana sayfada Alarm'a dokun, başlık yaz, Ekle: izin sorusu o anda geliyor (iPhone'da ardından AlarmKit), alarm iki dakika içinde çalıyor, kaçırılmış alarm kartı çıkmıyor. İkinci alarm bir şey sormuyor. Formda saati 10 dk ileri alıp tekrarla.
 - OPH-500 — **iPhone** (NOT RUN): izni reddet: şerit çıkıyor. Soru açıkken uygulamayı kapat: sonraki açılış yeniden soruyor. Acil alarmı o an çalan bir hesaba temiz telefonda gir: önce zil ekranı, izin sorusu cevaptan sonra. Temiz kurulumda bir dakika sonrasına acil alarm kur, bildirime izin ver, AlarmKit sorusunu cevapsız bırak: alarm bildirimle çalıyor. Tekrarla, bu kez çalmadan izin ver: yalnız AlarmKit çalıyor, bildirim zinciri gelmiyor.
