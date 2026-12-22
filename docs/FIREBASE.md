@@ -153,7 +153,9 @@ This has to stay in step with [PRIVACY.md](PRIVACY.md) and
 
   The SDK adds its own: first open, sessions, updates, app version, device model, system
   version, language, country, a random installation id and, on Android, the advertising
-  id. No screen names (a route holds ids), no user id, no user property.
+  id. No screens: we send none (a route holds ids), and the SDK's own `screen_view` is off in
+  `AndroidManifest.xml` (`google_analytics_automatic_screen_reporting_enabled`) and in both
+  `Info.plist` files (`FirebaseAutomaticScreenReportingEnabled`). No user id, no user property.
   `npm run check:analytics-events` holds the code to this list. An account that existed
   before the version that brought the events reports its next handmade item once.
 - **Crashlytics** — the error, stack traces, OS and device model, a random installation id.

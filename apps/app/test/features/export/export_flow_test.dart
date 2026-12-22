@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:alliswell/src/app.dart';
+import 'package:alliswell/src/core/kv/local_kv.dart';
 import 'package:alliswell/src/core/retry.dart';
 import 'package:alliswell/src/features/auth/data/secret_store.dart';
 import 'package:alliswell/src/features/auth/data/token_storage.dart';
@@ -64,6 +65,9 @@ class _PagedApi implements SyncApi {
   /// Awaited before every page after a workspace's first.
   Future<void> laterPages = Future.value();
 
+  /// Workspaces whose connection drops once their first page is through.
+  final cutOff = <String>{};
+
   @override
   Future<SyncPullPage> pull(
     String workspaceId, {
@@ -71,7 +75,10 @@ class _PagedApi implements SyncApi {
     int? limit,
   }) async {
     if (offline.contains(workspaceId)) throw Exception('offline');
-    if (sinceRevision > 0) await laterPages;
+    if (sinceRevision > 0) {
+      await laterPages;
+      if (cutOff.contains(workspaceId)) throw Exception('dropped');
+    }
     final tasks = pages[workspaceId] ?? const [];
     if (sinceRevision >= tasks.length) {
       return SyncPullPage(
@@ -342,6 +349,128 @@ void main() {
         utf8.decode(zip.findFile('README.txt')!.content),
         contains('has not reached this device yet: Depo'),
       );
+    });
+
+    test('a first pull cut off after its first page is left out and named, '
+        'after a restart too', () async {
+      api = _PagedApi({
+        'W1': ['T1'],
+        'W2': ['A', 'B', 'C'],
+      })..cutOff.add('W2');
+      final workspaces = [_workspace('W1', 'Ev'), _workspace('W2', 'Depo')];
+
+      void leavesDepoOut(AccountExport file) {
+        expect(file.missing, ['Depo']);
+        final zip = ZipDecoder().decodeBytes(file.bytes);
+        expect(titles(zip, 'Ev'), ['T1']);
+        expect(zip.findFile('Depo/tasks.json'), isNull);
+        expect(
+          utf8.decode(zip.findFile('README.txt')!.content),
+          contains('has not reached this device yet: Depo'),
+        );
+      }
+
+      leavesDepoOut(
+        await containerFor(workspaces).read(accountExporterProvider)(),
+      );
+      expect(
+        (await db.select(db.tasks).get()).map((t) => t.id),
+        contains('A'),
+        reason: 'one page of Depo did land',
+      );
+
+      // The app is closed and opened again with no connection at all: only
+      // what the device wrote down can say that Depo is a third of itself.
+      api.offline.addAll(['W1', 'W2']);
+      leavesDepoOut(
+        await containerFor(workspaces).read(accountExporterProvider)(),
+      );
+
+      // The rest arrives, and from then on being offline is only being stale.
+      api.offline.clear();
+      api.cutOff.clear();
+      final whole = await containerFor(
+        workspaces,
+      ).read(accountExporterProvider)();
+      expect(whole.missing, isEmpty);
+      expect(whole.stale, isFalse);
+      api.offline.addAll(['W1', 'W2']);
+      final offline = await containerFor(
+        workspaces,
+      ).read(accountExporterProvider)();
+      expect(offline.missing, isEmpty);
+      expect(offline.stale, isTrue);
+      expect(titles(ZipDecoder().decodeBytes(offline.bytes), 'Depo'), [
+        'A',
+        'B',
+        'C',
+      ]);
+    });
+
+    test('half of the only workspace is not an export', () async {
+      api = _PagedApi({
+        'W1': ['T1', 'T2'],
+      })..cutOff.add('W1');
+      await expectLater(
+        containerFor([_workspace('W1', 'Ev')]).read(accountExporterProvider)(),
+        throwsA(isA<ExportNotReady>()),
+      );
+    });
+
+    // Whoever held everything still holds it when the news about it is cut.
+    test('a finished workspace whose later round is cut off is stale, not '
+        'missing', () async {
+      final tasks = ['T1'];
+      api = _PagedApi({'W1': tasks});
+      final workspaces = [_workspace('W1', 'Ev')];
+      await containerFor(workspaces).read(accountExporterProvider)();
+      tasks.addAll(['T2', 'T3', 'T4']);
+      final gate = Completer<void>();
+      api.laterPages = gate.future;
+      final engine = SyncEngine(db: db, api: api, workspaceId: 'W1');
+      addTearDown(engine.dispose);
+      unawaited(engine.syncNow());
+      await pumpEventQueue();
+      // T2 lands, then the line goes dead.
+      api.laterPages = Completer<void>().future;
+      gate.complete();
+      await pumpEventQueue();
+      engine.dispose();
+      expect(await db.select(db.tasks).get(), hasLength(2));
+
+      api.offline.add('W1');
+      final file = await containerFor(
+        workspaces,
+      ).read(accountExporterProvider)();
+      expect(file.missing, isEmpty);
+      expect(file.stale, isTrue);
+    });
+
+    // SharedPreferences are cached per isolate: this one still reads "cut off"
+    // after a background turn has pulled the rest.
+    test('a first pull that another isolate finished counts as '
+        'finished', () async {
+      api = _PagedApi({
+        'W1': ['T1', 'T2'],
+      })..cutOff.add('W1');
+      final workspaces = [_workspace('W1', 'Ev')];
+      final engine = SyncEngine(db: db, api: api, workspaceId: 'W1');
+      addTearDown(engine.dispose);
+      await engine.syncNow();
+      final key = '${kFirstPullPrefix}W1';
+      final left = await localKv.get(key);
+      expect(left, isNotNull);
+      api.cutOff.clear();
+      await engine.syncNow();
+      expect(await localKv.get(key), isNull);
+      await localKv.set(key, left!);
+
+      api.offline.add('W1');
+      final file = await containerFor(
+        workspaces,
+      ).read(accountExporterProvider)();
+      expect(file.missing, isEmpty);
+      expect(file.stale, isTrue);
     });
 
     test('nothing at all on the device is refused', () async {

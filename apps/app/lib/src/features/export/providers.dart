@@ -28,11 +28,12 @@ class AccountExport {
   /// what this device last received.
   final bool stale;
 
-  /// Workspaces nothing of which has ever reached this device, by name.
+  /// Workspaces whose first pull never reached this device, or broke off part
+  /// way, by name.
   final List<String> missing;
 }
 
-/// No workspace has reached this device yet: there is nothing to export.
+/// No workspace has fully reached this device yet: there is nothing to export.
 class ExportNotReady implements Exception {
   const ExportNotReady();
 }
@@ -126,17 +127,19 @@ String? exportNotice({required bool stale, required List<String> missing}) {
 /// One sync round for [workspaceId], and what the replica is worth after it.
 ///
 /// Waiting for the round — not for `lastPulledAt`, which the first PAGE of a
-/// first pull already stamps — is what keeps half an account out of the file.
+/// first pull already stamps — is what keeps half an account out of the file;
+/// when that round breaks off, [isFirstPullUnfinished] still knows, after a
+/// restart too.
 Future<_Freshness> _catchUp(Ref ref, String workspaceId) async {
   final db = ref.read(databaseProvider);
-  Future<bool> pulled() async =>
-      (await (db.select(
-            db.syncStates,
-          )..where((s) => s.workspaceId.equals(workspaceId))).getSingleOrNull())
-          ?.lastPulledAt !=
-      null;
+  Future<bool> held() async {
+    final state = await (db.select(
+      db.syncStates,
+    )..where((s) => s.workspaceId.equals(workspaceId))).getSingleOrNull();
+    return state?.lastPulledAt != null && !await isFirstPullUnfinished(state!);
+  }
 
-  final hadData = await pulled();
+  final hadData = await held();
   final running = ref.read(runningSyncEnginesProvider);
   var engine = running
       .where((e) => e.workspaceId == workspaceId && !e.isStopped)
@@ -170,7 +173,7 @@ Future<_Freshness> _catchUp(Ref ref, String workspaceId) async {
     } else {
       converged = await round;
     }
-    if (!await pulled()) return _Freshness.missing;
+    if (!await held()) return _Freshness.missing;
     return converged ? _Freshness.fresh : _Freshness.stale;
   } finally {
     if (own != null) {

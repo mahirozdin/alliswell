@@ -20,8 +20,12 @@ theirs, on our server and on their own, with a connection and without one.
 3. **It waits for the first pull**, the whole of it: the round is awaited, because `lastPulledAt`
    is already stamped by a first pull's first page. A workspace the device already holds waits
    at most 10 s for news, unless the server has said that more pages are coming: then it waits
-   for them. What could not be refreshed, and a workspace that never arrived, is
-   said on the sheet and in `README.txt`. With nothing on the device there is no file.
+   for them. A first pull that breaks off is noted on the device
+   (`alliswell_first_pull_unfinished::<workspace>`, gone at sign-out) until its last page lands;
+   until then, after a restart too, that workspace counts as one that never arrived and is left
+   out. A later round that breaks off leaves an older copy of the whole, which is exported. What
+   could not be refreshed, and what was left out, is said on the sheet and in `README.txt`. With no
+   whole workspace on the device there is no file.
 4. **The files:** `tasks.json`, `tasks.csv`, `projects.json`, `tags.json`, `notes/*.md`, and a
    `README.txt` at the top. JSON is the complete form, in the `{"tasks": […]}` shape of the
    public API, with the checklist, the tag ids and the repeat rule; the CSV is the readable

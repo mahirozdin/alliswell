@@ -11,8 +11,9 @@
  *
  * and a second question that does not depend on either: is there any OTHER way
  * out? Only the plugin file may import `firebase_analytics`, an event leaves
- * through one line of it, and what would name a person, a device or a screen
- * (a route holds ids) may not be written anywhere.
+ * through one line of it, that line forwards the UsageEvent's own name and its
+ * agreed value and nothing else (FORWARDS), and what would name a person, a
+ * device or a screen (a route holds ids) may not be written anywhere.
  *
  *   node scripts/analytics/events.mjs           # check (CI)
  *   node scripts/analytics/events.mjs --write   # accept a deliberate change
@@ -52,6 +53,32 @@ export const FORBIDDEN = [
     example: "FirebaseAnalyticsObserver(analytics: a);",
   },
 ];
+
+/**
+ * The one way an event leaves, word for word: in the enum's file up to and
+ * including the call, in the plugin file the call it lands on. Compared without
+ * comments, whitespace and trailing commas. A deliberate change is made here
+ * too, by somebody who has looked at what it sends.
+ */
+const FORWARDS = {
+  [EVENTS_FILE]: `
+    Future<void> _send(UsageEvent event, [String? value]) async {
+      if (!_enabled) return;
+      final parameter = event.parameter;
+      if (parameter == null ? value != null : !event.allowed.contains(value)) {
+        return;
+      }
+      try {
+        await _analytics.logEvent(
+          event.eventName,
+          parameter == null ? null : {parameter: value!},
+        );`,
+  [PLUGIN_FILE]: `
+    Future<void> logEvent(String name, Map<String, Object>? parameters) =>
+        _analytics.logEvent(name: name, parameters: parameters);`,
+};
+
+const squash = (text) => text.replace(/\s+/g, "").replace(/,([)}\]])/g, "$1");
 
 /** Every Dart file of the app, by its path under lib/src (or lib/). */
 export function readApp(root = LIB) {
@@ -155,14 +182,20 @@ export function problemsIn(files, allowed) {
       );
     }
     // One line in the enum's own file (UsageStats._send) and the plugin line
-    // behind it; in the plugin file the SDK's named events count as well.
+    // behind it; in the plugin file the SDK's named events count as well. Any
+    // mention counts, not only a call: `final send = analytics.logEvent;`.
     const send =
-      name === PLUGIN_FILE ? /\.log(?:[A-Z]\w*)?\(/g : /\.logEvent\(/g;
+      name === PLUGIN_FILE ? /\.log(?:[A-Z]\w*)?\b/g : /\.logEvent\b/g;
     const sends = source.match(send) ?? [];
     const expected = name === PLUGIN_FILE || name === EVENTS_FILE ? 1 : 0;
     if (sends.length !== expected) {
       problems.push(
         `${name}: ${sends.length} event call(s), expected ${expected}`,
+      );
+    }
+    if (name in FORWARDS && !squash(source).includes(squash(FORWARDS[name]))) {
+      problems.push(
+        `${name}: the event call no longer forwards only the event's own name and agreed value (FORWARDS)`,
       );
     }
   }

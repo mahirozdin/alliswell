@@ -207,7 +207,7 @@ Hizmeti çalıştırmak için gereken altyapı dışında kimseyle. Açıkça be
     uygulamanın ilk açılışı, oturumları ve güncellemeleri, uygulama sürümü, cihaz
     modeli, sistem sürümü, dil, bağlantınızın geldiği ülke, kuruluma ait rastgele bir
     kimlik ve Android'de, Android ayarlarından silmediyseniz, cihazın reklam kimliği.
-    Hangi ekranları açtığınızı bildirmeyiz.
+    Hangi ekranları açtığınızı ne biz bildiririz ne de bu kit.
   - **Çökme raporları (Crashlytics)** — hata ve hata yığını (stack trace), sistem ve
     cihaz modeli, uygulama sürümü, kuruluma ait rastgele bir kimlik.
   - **Performans** — uygulamanın ne kadar sürede açıldığı ve çizildiği; görebildiği

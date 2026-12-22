@@ -27,8 +27,8 @@ made, when a task was completed, which door wrote it.
    | item in 10 min · 2 items in 24 h | made a first item within 10 minutes · two within 24 hours (both bounds included) |
    | week 1 · 2 · 4 | did a core action in days 1–7 · 8–14 · 22–28 after signing up |
    | came back | did a core action after three or more whole UTC days without one, inside the first 28 days |
-   | silenced alarms | have a task whose alarms are silenced now |
-   | deletion pending | asked for deletion within 30 days and are still inside the grace period |
+   | silenced alarms | have a task, not deleted, whose alarms are silenced now |
+   | deletion pending | asked for deletion within 30 days and are still inside the grace period (a request that is due no longer counts, swept or not) |
    | app · MCP · import · platforms | wrote through that door at least once · have a device signed in there now |
 
    An **item** is a task, a repeating task or a note, kept or deleted since. Occurrences the server
@@ -36,10 +36,11 @@ made, when a task was completed, which door wrote it.
    completing a task.
 3. **Groups only.** No id, name or address is printed, and a group of one to four people never is:
    `<5` when the cell is that small, `>N` when the rest of the cohort is (size minus cell would
-   name it), `*` when a cell is large enough but subtracting it would pin a `<5`: the next smallest
-   cell of a platform or door breakdown with one small cell, and a column that others cover (active
-   in week 4 but not in week 2 *is* coming back; whoever did anything, or has a task to silence,
-   came through a door). **There is no "all weeks" row**, because
+   name it), `*` when a cell is large enough but would let such a group be worked out: the next
+   smallest cell of a platform or door breakdown with one small cell, a column that others cover
+   (active in week 4 but not in week 2 *is* coming back; whoever did anything, or has a task to
+   silence, came through a door), and in a cohort of exactly six every cell of five or six, since
+   `>4` could only be five there. **There is no "all weeks" row**, because
    a total beside one hidden week is that week.
 4. **Unknown is not zero.** A cell is `—` until everybody in the week has lived through its period.
    Silenced alarms, deletion pending, doors and platforms say how things stand now, from the end of
@@ -82,4 +83,3 @@ made, when a task was completed, which door wrote it.
   stopping one while keeping its current occurrence, each look like one more item.
 - The app's helpers for an account id, a screen observer and one switch over all three collectors
   (`setUser`, `navigatorObserver`, `setCollectionEnabled`, ADR-0025) were never called and are gone.
-- In a cohort of exactly six, `>4` can only mean five.

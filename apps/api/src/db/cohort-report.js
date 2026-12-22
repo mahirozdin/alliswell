@@ -67,11 +67,11 @@ export function isObservable(key, weekMs, { now, graceDays }) {
  * One person as yes/no facts; all times in ms.
  *
  * @param {{ signedUpAt: number, items: number[], core: number[],
- *           deletionScheduledAt: number|null, graceDays: number }} person
+ *           deletionScheduledAt: number|null, graceDays: number, now: number }} person
  *   `items`: tasks, repeating tasks and notes they made. `core`: those plus the
  *   tasks they completed.
  */
-export function personFacts({ signedUpAt, items, core, deletionScheduledAt, graceDays }) {
+export function personFacts({ signedUpAt, items, core, deletionScheduledAt, graceDays, now }) {
   const itemsWithin = (ms) => items.filter((t) => t - signedUpAt <= ms).length;
   const activeIn = (week) =>
     core.some((t) => Math.floor((t - signedUpAt) / WEEK_MS) + 1 === week && t >= signedUpAt);
@@ -91,8 +91,10 @@ export function personFacts({ signedUpAt, items, core, deletionScheduledAt, grac
     activeWeek2: activeIn(2),
     activeWeek4: activeIn(4),
     cameBack: days.some((day, i) => i > 0 && day - days[i - 1] > QUIET_DAYS),
+    // A request that is due is over, whether or not the sweep has run yet.
     deletionPending:
       deletionScheduledAt != null &&
+      deletionScheduledAt > now &&
       deletionScheduledAt - graceDays * DAY_MS - signedUpAt <= DELETION_WINDOW_DAYS * DAY_MS,
   };
 }
@@ -171,6 +173,7 @@ async function readPeople(trx, users) {
     await trx('tasks')
       .whereIn('created_by', ids)
       .whereNotNull('alarms_muted_at')
+      .whereNull('deleted_at')
       .distinct('created_by as user_id'),
     'silencedAlarms',
   );
@@ -232,7 +235,7 @@ export async function countCohorts(trx, { now, weeks, graceDays }) {
   for (let i = 0; i < users.length; i += CHUNK) {
     for (const person of await readPeople(trx, users.slice(i, i + CHUNK))) {
       const total = totals.get(cohortWeeks(person.signedUpAt, 1)[0]);
-      const facts = personFacts({ ...person, graceDays });
+      const facts = personFacts({ ...person, graceDays, now });
       total.size += 1;
       for (const key of METRICS) if (facts[key] || person.used.has(key)) total[key] += 1;
     }
@@ -268,7 +271,8 @@ const COVERED_BY = [
  *
  * - `few` (`<5`) — the cell itself is that small;
  * - `most` (`>N`) — the REST of the cohort is: size minus cell would name it;
- * - `withheld` (`*`) — big enough, but subtracting it would pin a `few`.
+ * - `withheld` (`*`) — big enough, but it would let one of those groups be
+ *   worked out.
  *
  * There is deliberately no row that adds the weeks up: a total next to one
  * hidden week is that week.
@@ -279,6 +283,9 @@ export function disclose(size, counts) {
     if (n == null || size == null) state[key] = 'open';
     else if (n === 0) state[key] = 'exact';
     else if (n < SMALLEST_SHOWN) state[key] = 'few';
+    // Of six people `>4` can only be five, which names the one left over; and
+    // were five alone withheld, the `*` would say so.
+    else if (size === SMALLEST_SHOWN + 1) state[key] = 'withheld';
     else if (n < size && size - n < SMALLEST_SHOWN) state[key] = 'most';
     else state[key] = 'exact';
   }
@@ -313,7 +320,13 @@ export function disclose(size, counts) {
     const least = size - counts[whole] < SMALLEST_SHOWN ? size : counts[whole];
     const others = (part) =>
       parts.filter((key) => key !== part).reduce((sum, key) => sum + atMost(key), 0);
-    if (parts.some((part) => state[part] === 'few' && least - others(part) > 1)) {
+    // `>N` starts at `lowest`. Where the parts allow no more than that either,
+    // it is that number; the one below it goes too, or `*` would be the same.
+    const lowest = size - MOST_HIDDEN;
+    if (
+      parts.some((part) => state[part] === 'few' && least - others(part) > 1) ||
+      (others() === lowest && counts[whole] >= lowest - 1 && counts[whole] <= lowest)
+    ) {
       state[whole] = 'withheld';
     }
   }

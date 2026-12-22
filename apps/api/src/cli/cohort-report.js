@@ -59,12 +59,13 @@ const NOTES = [
     'week’s sign-ups shrink when one goes.',
   '— not known: the period is not over for everybody in that week, or (deletion pending) every ' +
     'such account is purged by now.',
-  '<5 one to four people. >N all but one to four. * withheld, because it would give a <5 away.',
+  '<5 one to four people. >N all but one to four. * withheld, because it would give such a group ' +
+    'away.',
   'item: a task, a repeating task or a note they made. week 1, 2, 4: made an item or completed a ' +
     'task in days 1–7, 8–14, 22–28 after signing up. came back: did so again after three or more ' +
     'whole days without, inside the first 28.',
-  'silenced alarms: has a task with its alarms silenced now. deletion pending: asked within 30 ' +
-    'days of signing up and still inside the grace period.',
+  'silenced alarms: has a task, not deleted, with its alarms silenced now. deletion pending: ' +
+    'asked within 30 days of signing up and still inside the grace period.',
   'app, MCP, import: wrote through it at least once. Platforms: devices signed in now. One person ' +
     'can be in several of both.',
 ];
