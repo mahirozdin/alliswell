@@ -228,6 +228,15 @@ void main() {
     },
   );
 
+  test('a sign-out forgets that a first pull was cut off (OPH-506)', () async {
+    const key = '$kFirstPullPrefix$ws';
+    final c = container();
+    await login(c, 'saha3');
+    await localKv.set(key, '200');
+    await c.read(authControllerProvider.notifier).logout();
+    expect(await localKv.get(key), isNull);
+  });
+
   test('the same person signing back in keeps their replica', () async {
     final c = container();
     await login(c, 'saha3');

@@ -53,5 +53,9 @@
 			</array>
 		</dict>
 	</array>
+	<!-- OPH-508: Analytics sends screen_view by itself unless told not to;
+	     PRIVACY.md says which screens are opened is not reported. -->
+	<key>FirebaseAutomaticScreenReportingEnabled</key>
+	<false/>
 </dict>
 </plist>

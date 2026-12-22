@@ -29,6 +29,25 @@ import 'sync_applier.dart';
 /// (`kUserBoundKvPrefixes`): only the switch carries it over.
 const String kInstallClientIdKey = 'alliswell_install_client_id';
 
+/// Where a workspace's FIRST pull is noted while pages of it are still out
+/// (OPH-506): the revision its last applied page reached. No key means there is
+/// nothing to say, so a replica filled before this existed counts as whole.
+///
+/// `lastPulledAt` cannot tell: the first page already stamps it. A later round
+/// that is cut off leaves no note — that replica was whole and is only stale.
+/// The value is read against the replica ([isFirstPullUnfinished]) because
+/// another isolate may finish the pull without this one seeing the key go.
+/// Person-bound: sign-out removes it (`kUserBoundKvPrefixes`).
+const String kFirstPullPrefix = 'alliswell_first_pull_unfinished::';
+
+/// Whether [state]'s workspace is a first pull that broke off part way.
+Future<bool> isFirstPullUnfinished(SyncState state) async {
+  final reached = int.tryParse(
+    await localKv.get('$kFirstPullPrefix${state.workspaceId}') ?? '',
+  );
+  return reached != null && state.lastRevision <= reached;
+}
+
 Future<String?> _storedInstallClientId() => localKv.get(kInstallClientIdKey);
 
 /// A push outcome the user may need to know about (OPH-056): the server
@@ -215,6 +234,21 @@ class SyncEngine {
   /// just asked for a refresh must be told when it did not happen (DESIGN §15
   /// R4). Every background caller keeps ignoring it.
   Future<bool> syncNow() => _zone.run(_syncRound);
+
+  /// [syncNow] for a caller that needs the replica caught up before it reads
+  /// it (the account export, OPH-506): a round already in flight is waited
+  /// for, where [syncNow] queues a follow-up and answers at once.
+  Future<bool> converge() async {
+    while (_running) {
+      await _idle!.future;
+    }
+    return syncNow();
+  }
+
+  /// Whether the last page this engine applied said that more were waiting:
+  /// until the next one lands, the replica holds part of a workspace.
+  bool get isBehind => _behind;
+  bool _behind = false;
 
   Future<bool> _syncRound() async {
     // Being torn down (workspace switch / sign-out) is not a failure.
@@ -658,6 +692,8 @@ class SyncEngine {
   // now a thing the USER chooses, from the banner, with the losing body safe
   // in the server's history either way.
 
+  String get _firstPullKey => '$kFirstPullPrefix$workspaceId';
+
   Future<void> _pullAll() async {
     while (true) {
       if (_stopped) return;
@@ -675,6 +711,14 @@ class SyncEngine {
       // is dropped, never applied (E35 G-A review r1). The revision is not
       // advanced, so a running engine would simply pull it again.
       if (_stopped) return;
+      // Written before the page lands: a crash in between must not leave a part
+      // that looks like the whole (OPH-506).
+      final firstPull =
+          state.lastPulledAt == null || await isFirstPullUnfinished(state);
+      if (firstPull && page.hasMore) {
+        await localKv.set(_firstPullKey, '${page.toRevision}');
+      }
+      if (_stopped) return;
       // OPH-394: the first pull is applied even when it brings nothing — an
       // empty workspace at revision 0 otherwise never stamps `lastPulledAt`,
       // and Home could not tell "nothing pulled yet" from "pulled: empty".
@@ -688,6 +732,8 @@ class SyncEngine {
           toRevision: page.toRevision,
         );
       }
+      _behind = page.hasMore;
+      if (firstPull && !page.hasMore) await localKv.remove(_firstPullKey);
       if (!page.hasMore) return;
     }
   }

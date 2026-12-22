@@ -123,6 +123,7 @@ void main() {
       ],
       'settings-group-data': [
         'settings-import',
+        'settings-export',
         'settings-completed',
         'settings-share-log',
       ],
@@ -190,7 +191,10 @@ void main() {
     await tester.pumpAndSettle();
     await openSettings(tester);
     // The group's subtitle names what is behind it, import first.
-    expect(find.text('Import, completed work, share log'), findsOneWidget);
+    expect(
+      find.text('Import, export, completed work, share log'),
+      findsOneWidget,
+    );
     await openGroup(tester, 'settings-group-data');
 
     // §32 S2 kept the first row of Data for this.

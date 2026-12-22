@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:alliswell/src/notifications/alarm_log.dart';
 import 'package:alliswell/src/notifications/alarmkit.dart';
 import 'package:alliswell/src/notifications/gateway.dart';
+import 'package:alliswell/src/notifications/permission_prompts.dart';
 import 'package:alliswell/src/notifications/planner.dart';
 import 'package:alliswell/src/notifications/reminder_profile.dart';
 import 'package:alliswell/src/notifications/scheduler.dart';
@@ -59,10 +60,9 @@ void main() {
 
   test('schedules the plan, then cancels what disappears', () async {
     await scheduler.start();
-    expect(gateway.permissionsRequested, isTrue);
-
     alarms.add([alarm('R1'), alarm('R2', urgent: true)]);
     await pump();
+    expect(gateway.permissionsRequested, isTrue);
     // 1 normal + 5-slot urgent chain.
     expect(
       gateway.scheduled,
@@ -193,7 +193,6 @@ void main() {
       () async {
         scheduler = build();
         await scheduler.start();
-        expect(alarmKit.authorizationRequested, isTrue);
 
         alarms.add([alarm('R1'), alarm('R2', urgent: true)]);
         await pump();
@@ -602,9 +601,7 @@ void main() {
 
   // ── OPH-393: the strip waits for the prompt (U-05, ios/05) ──────────────
   group('says when it is asking for permission', () {
-    test('brackets the OS prompt, and only the prompt', () async {
-      final asks = <bool>[];
-      final asking = _AskingGateway();
+    NotificationScheduler build(_AskingGateway asking, List<bool> asks) {
       final s = NotificationScheduler(
         gateway: asking,
         // The group's own stream: `tearDown` closes it, which waits for a
@@ -612,28 +609,415 @@ void main() {
         alarms: alarms.stream,
         privacyMode: false,
         clock: () => now,
-        onPermissionAsk: asks.add,
+        prompts: AlarmPermissionPrompts(gateway: asking, onAsk: asks.add),
       );
       addTearDown(s.dispose);
-      await s.start();
+      return s;
+    }
+
+    test('brackets the OS prompt, and only the prompt', () async {
+      final asks = <bool>[];
+      final asking = _AskingGateway();
+      await build(asking, asks).start();
+      expect(asks, isEmpty, reason: 'nothing to remind of yet (OPH-500)');
+
+      alarms.add([alarm('R1')]);
+      await pump();
       expect(asks, [true, false]);
       expect(asking.requested, 1);
     });
 
     test('a prompt that throws still ends the ask', () async {
       final asks = <bool>[];
+      await build(_AskingGateway(fail: true), asks).start();
+      alarms.add([alarm('R1')]);
+      await pump();
+      expect(asks, [true, false], reason: 'a stuck "asking" hides the strip');
+    });
+  });
+
+  // ── OPH-500: the prompt comes with the first alarm, not with the shell ────
+  group('asks for permission at the first alarm (OPH-500)', () {
+    late FakeAlarmKitHost alarmKit;
+    late AlarmPermissionPrompts prompts;
+
+    NotificationScheduler build({DateTime Function()? clock}) {
       final s = NotificationScheduler(
-        gateway: _AskingGateway(fail: true),
-        // The group's own stream: `tearDown` closes it, which waits for a
-        // listener on a single-subscription controller.
+        gateway: gateway,
+        alarmKit: alarmKit,
         alarms: alarms.stream,
         privacyMode: false,
-        clock: () => now,
-        onPermissionAsk: asks.add,
+        clock: clock ?? () => now,
+        prompts: prompts,
       );
       addTearDown(s.dispose);
+      return s;
+    }
+
+    setUp(() {
+      // A fresh iPhone: neither prompt answered yet.
+      alarmKit = FakeAlarmKitHost(authorized: false)..grantOnRequest = true;
+      prompts = AlarmPermissionPrompts(gateway: gateway, alarmKit: alarmKit);
+    });
+
+    test('an empty plan asks nothing', () async {
+      await build().start();
+      alarms.add(const []);
+      await pump();
+      expect(gateway.permissionRequests, 0);
+      expect(alarmKit.authorizationRequests, 0);
+    });
+
+    test('an alarm that can no longer ring is not a reason to ask', () async {
+      await build().start();
+      alarms.add([alarm('OLD', after: const Duration(days: -2))]);
+      await pump();
+      expect(gateway.permissionRequests, 0);
+    });
+
+    test('the first alarm asks once and is scheduled in that same pass, '
+        'on both lanes', () async {
+      final order = <String>[];
+      gateway.onPermissionRequest = () async {
+        order.add('notifications, alarmkit ${alarmKit.authorizationRequests}');
+        return true;
+      };
+      await build().start();
+      alarms.add(const []);
+      await pump();
+
+      alarms.add([alarm('R1'), alarm('R2', urgent: true)]);
+      await pump();
+      expect(order, ['notifications, alarmkit 0'], reason: 'AlarmKit after');
+      expect(alarmKit.authorizationRequests, 1);
+      expect(alarmKit.scheduled, hasLength(1), reason: 'the urgent one');
+      expect(gateway.scheduled, hasLength(1), reason: 'the ordinary one');
+
+      alarms.add([alarm('R1'), alarm('R2', urgent: true), alarm('R3')]);
+      await pump();
+      expect(gateway.permissionRequests, 1);
+      expect(alarmKit.authorizationRequests, 1);
+    });
+
+    test('alarms already in the replica at start ask at start', () async {
+      alarms.add([alarm('R1')]);
+      await build().start();
+      await pump();
+      expect(gateway.permissionRequests, 1);
+    });
+
+    test('nothing is scheduled under an open prompt; the newest list is, '
+        'once it is answered', () async {
+      final answer = Completer<bool>();
+      gateway.onPermissionRequest = () => answer.future;
+      await build().start();
+      alarms.add([alarm('R1')]);
+      await pump();
+      expect(gateway.scheduled, isEmpty);
+      alarms.add([alarm('R1'), alarm('R2')]);
+      await pump();
+      expect(gateway.permissionRequests, 1);
+
+      answer.complete(true);
+      await pump();
+      await pump();
+      expect(gateway.scheduled, hasLength(2));
+    });
+
+    test('a refusal still plans what the device allows', () async {
+      gateway.onPermissionRequest = () async => false;
+      alarmKit.grantOnRequest = false;
+      await build().start();
+      alarms.add([alarm('R1', urgent: true)]);
+      await pump();
+      expect(alarmKit.scheduled, isEmpty);
+      expect(
+        gateway.scheduled,
+        hasLength(ReminderProfile.factory.offsets.length),
+      );
+    });
+
+    // iOS 26: the notification answer is in, the AlarmKit prompt is still
+    // open. A reminder a minute away must not wait for the second answer.
+    group('with the AlarmKit prompt still open', () {
+      final chain = ReminderProfile.factory.offsets.length;
+      late _OpenAlarmKitPrompt open;
+      late List<bool> asks;
+
+      setUp(() {
+        alarmKit = open = _OpenAlarmKitPrompt();
+        asks = [];
+        prompts = AlarmPermissionPrompts(
+          gateway: gateway,
+          alarmKit: open,
+          onAsk: asks.add,
+        );
+      });
+
+      test('everything rings through notifications; a yes then moves the '
+          'urgent alarm, never leaving it on no lane or on both', () async {
+        await build().start();
+        alarms.add([
+          alarm('R1', after: const Duration(minutes: 1)),
+          alarm('R2', urgent: true, after: const Duration(minutes: 1)),
+        ]);
+        await pump();
+        expect(open.authorizationRequests, 1);
+        expect(gateway.scheduled, hasLength(1 + chain));
+        expect(open.scheduled, isEmpty);
+        expect(asks, [true], reason: 'the strip still waits for the answer');
+
+        // Set while the prompt is open: scheduled too, and nobody asks again.
+        alarms.add([
+          alarm('R1', after: const Duration(minutes: 1)),
+          alarm('R2', urgent: true, after: const Duration(minutes: 1)),
+          alarm('R3'),
+        ]);
+        await pump();
+        expect(gateway.scheduled, hasLength(2 + chain));
+        expect(gateway.permissionRequests, 1);
+
+        int? chainWhenAccepted;
+        open.onSchedule = () => chainWhenAccepted = gateway.scheduled.values
+            .where((n) => n.urgent)
+            .length;
+        open.answer.complete(true);
+        await pump();
+        await pump();
+        expect(asks, [true, false]);
+        expect(open.scheduled, hasLength(1));
+        expect(chainWhenAccepted, chain, reason: 'no gap: AlarmKit first');
+        expect(
+          gateway.scheduled.values.where((n) => n.urgent),
+          isEmpty,
+          reason: 'no double ring',
+        );
+        expect(gateway.scheduled, hasLength(2), reason: 'the ordinary ones');
+        expect(open.authorizationRequests, 1);
+      });
+
+      test('a no leaves the chain as it stands', () async {
+        await build().start();
+        alarms.add([alarm('R2', urgent: true)]);
+        await pump();
+        open.answer.complete(false);
+        await pump();
+        await pump();
+        expect(open.scheduled, isEmpty);
+        expect(gateway.scheduled, hasLength(chain));
+        expect(gateway.cancelled, isEmpty);
+      });
+
+      test('an alarm that rang under the prompt keeps the rest of its chain '
+          'and does not ring again on AlarmKit', () async {
+        var clock = now;
+        await build(clock: () => clock).start();
+        alarms.add([
+          alarm('R2', urgent: true, after: const Duration(minutes: 1)),
+        ]);
+        await pump();
+        final first = gateway.scheduled.values.reduce(
+          (a, b) => a.fireAt.isBefore(b.fireAt) ? a : b,
+        );
+        clock = first.fireAt.add(const Duration(seconds: 5));
+        gateway.deliver(first.id);
+
+        open.answer.complete(true);
+        await pump();
+        await pump();
+        expect(open.scheduled, isEmpty);
+        expect(gateway.scheduled, hasLength(chain - 1));
+        expect(gateway.cancelled, isEmpty);
+      });
+
+      test('a rebuilt scheduler schedules at once and does the move; the '
+          'disposed one stays out of it', () async {
+        final first = build();
+        await first.start();
+        alarms.add([alarm('R2', urgent: true)]);
+        await pump();
+        first.dispose();
+
+        final later = StreamController<List<AlarmInput>>();
+        addTearDown(later.close);
+        final second = NotificationScheduler(
+          gateway: gateway,
+          alarmKit: open,
+          alarms: later.stream,
+          privacyMode: false,
+          clock: () => now,
+          prompts: prompts,
+        );
+        addTearDown(second.dispose);
+        await second.start();
+        later.add([alarm('R2', urgent: true), alarm('R4', urgent: true)]);
+        await pump();
+        // R2 and R4 share the minute: one chain (ADR-0068), rebuilt for both.
+        expect(gateway.scheduled, hasLength(chain));
+        expect(
+          gateway.scheduled.values.first.payload,
+          contains('TR4'),
+          reason: 'the new scheduler planned under the open prompt',
+        );
+
+        var accepted = 0;
+        open.onSchedule = () => accepted += 1;
+        open.answer.complete(true);
+        await pump();
+        await pump();
+        expect(accepted, 1);
+        expect(gateway.scheduled, isEmpty);
+        expect(open.authorizationRequests, 1);
+      });
+
+      test('a scheduler gone for good leaves the answer alone', () async {
+        final s = build();
+        await s.start();
+        alarms.add([alarm('R2', urgent: true)]);
+        await pump();
+        expect(gateway.scheduled, hasLength(chain));
+        s.dispose();
+        gateway.scheduled.clear(); // sign-out clears the OS
+        open.answer.complete(true);
+        await pump();
+        await pump();
+        expect(open.scheduled, isEmpty);
+        expect(gateway.scheduled, isEmpty);
+      });
+    });
+
+    test('a rebuilt scheduler does not ask again in the same run, and waits '
+        'for the answer of a prompt still open', () async {
+      final answer = Completer<bool>();
+      gateway.onPermissionRequest = () => answer.future;
+      final first = build();
+      await first.start();
+      alarms.add([alarm('R1')]);
+      await pump();
+      expect(gateway.permissionRequests, 1);
+      first.dispose();
+
+      final later = StreamController<List<AlarmInput>>();
+      addTearDown(later.close);
+      final second = NotificationScheduler(
+        gateway: gateway,
+        alarmKit: alarmKit,
+        alarms: later.stream,
+        privacyMode: true,
+        clock: () => now,
+        prompts: prompts,
+      );
+      addTearDown(second.dispose);
+      await second.start();
+      later.add([alarm('R1')]);
+      await pump();
+      expect(gateway.permissionRequests, 1);
+      expect(gateway.scheduled, isEmpty);
+
+      answer.complete(true);
+      await pump();
+      await pump();
+      expect(gateway.permissionRequests, 1);
+      expect(gateway.scheduled.values.single.title, 'AllisWell');
+    });
+
+    test(
+      'never on top of a ringing alarm: it waits until that is over',
+      () async {
+        await build().start();
+        alarms.add([
+          alarm('RING', urgent: true, after: const Duration(minutes: -1)),
+          alarm('R1'),
+        ]);
+        await pump();
+        expect(gateway.permissionRequests, 0);
+
+        // Answered: the ringing row leaves the feed.
+        alarms.add([alarm('R1')]);
+        await pump();
+        expect(gateway.permissionRequests, 1);
+      },
+    );
+
+    testWidgets('a ring nobody answers does not swallow the question', (
+      tester,
+    ) async {
+      alarms.stream.listen(null); // the shared tearDown's close() waits for one
+      final started = tester.binding.clock.now();
+      final feed = StreamController<List<AlarmInput>>();
+      final s = NotificationScheduler(
+        gateway: gateway,
+        alarmKit: alarmKit,
+        alarms: feed.stream,
+        privacyMode: false,
+        clock: () => now.add(tester.binding.clock.now().difference(started)),
+        prompts: prompts,
+      );
+      unawaited(s.start());
+      await tester.pump();
+      feed.add([
+        alarm('RING', urgent: true, after: const Duration(minutes: -1)),
+        alarm('R1', after: const Duration(hours: 3)),
+      ]);
+      await tester.pump();
+      expect(gateway.permissionRequests, 0);
+
+      await tester.pump(const Duration(hours: 1));
+      expect(gateway.permissionRequests, 1);
+      s.dispose();
+      unawaited(feed.close());
+    });
+
+    test(
+      'an alarm synced in while the app is away asks on the return',
+      () async {
+        var front = false;
+        void Function()? resume;
+        final s = NotificationScheduler(
+          gateway: gateway,
+          alarms: alarms.stream,
+          privacyMode: false,
+          clock: () => now,
+          prompts: prompts,
+          inFront: () => front,
+          onForeground: (callback) {
+            resume = callback;
+            return () {};
+          },
+        );
+        addTearDown(s.dispose);
+        await s.start();
+        alarms.add([alarm('R1')]);
+        await pump();
+        expect(gateway.permissionRequests, 0);
+        front = true;
+        resume!();
+        await pump();
+        expect(gateway.permissionRequests, 1);
+      },
+    );
+
+    test('a device the extension notifies is asked without an alarm', () async {
+      final s = build();
       await s.start();
-      expect(asks, [true, false], reason: 'a stuck "asking" hides the strip');
+      s.askWithoutAlarms();
+      await pump();
+      expect(
+        gateway.permissionRequests,
+        0,
+        reason: 'no pass before the replica answered: it would cancel all',
+      );
+      alarms.add(const []);
+      await pump();
+      expect(gateway.permissionRequests, 1);
+    });
+
+    test('a background turn never asks', () async {
+      final s = build();
+      alarms.stream.listen(null);
+      await s.applyOnce([alarm('R1')]);
+      expect(gateway.permissionRequests, 0);
+      expect(gateway.scheduled, hasLength(1));
     });
   });
 
@@ -1383,6 +1767,28 @@ void main() {
       expect(plan.toCancel, isEmpty);
     });
   });
+}
+
+/// An iPhone on iOS 26 whose AlarmKit prompt waits for [answer].
+class _OpenAlarmKitPrompt extends FakeAlarmKitHost {
+  _OpenAlarmKitPrompt() : super(authorized: false);
+
+  final answer = Completer<bool>();
+
+  /// Runs as the OS is handed an alarm.
+  void Function()? onSchedule;
+
+  @override
+  Future<bool> requestAuthorization() async {
+    await super.requestAuthorization();
+    return authorized = await answer.future;
+  }
+
+  @override
+  Future<AlarmKitScheduleResult> schedule(AlarmKitAlarm alarm) {
+    onSchedule?.call();
+    return super.schedule(alarm);
+  }
 }
 
 class _AskingGateway extends FakeNotificationsGateway {

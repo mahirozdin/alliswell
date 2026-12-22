@@ -1767,6 +1767,65 @@ bekleyen").
       keep it, or fetch anyway and lay the queued completion over the server's view.
 - **Verify:** Mac XCTest on the choice the decision picks · iPhone, app closed.
 
+### OPH-509 — Every account is on Istanbul time
+
+Kritik yol: auth. Found: Epic 39 code review (2026-12-22), pre-existing. Sign-up does not send the
+device's time zone, `users.timezone` is `Europe/Istanbul` for everybody and `PATCH /me` only takes
+`locale`; all-day calendar events shift for a person outside Türkiye
+(`apps/api/src/queue/calendar-sync-job.js`).
+
+- [ ] Sign-up (password and social) takes an IANA zone from the device; `PATCH /me` accepts
+      `timezone`; the app corrects it when the device moves; an unknown zone is refused.
+- **Test first:** all-day event bounds for `America/New_York`; an invalid zone → 400. **Verify:** auth K1.
+
+### OPH-510 — The official builds send Google two identities nobody uses
+
+Kritik yol: auth. Found: Epic 39, OPH-508 (2026-12-22), pre-existing; PRIVACY(.tr) states both today.
+
+- [ ] Signing in with Google or Apple also registers the person in Firebase Auth (`_linkFirebase`,
+      `social_sign_in.dart`) with their e-mail and name, so that "a crash report can name the
+      account". No report ever does, and deleting the AllisWell account leaves the record. Stop
+      it (an ADR that revises ADR-0026 #5), sign existing installs out of it; erasing the old
+      records in the console is the owner's step.
+- [ ] Android's advertising id reaches Analytics by default (`AD_ID` in
+      `scripts/android/allowed-permissions.txt`). Turn it off in the manifest
+      (`google_analytics_adid_collection_enabled`) and drop the permission, unless the owner
+      runs ads that need it.
+- [ ] The texts around them agree: PRIVACY(.tr) and FIREBASE.md §4; the legal-basis table names no
+      basis for crash and usage reports; `PrivacyInfo.xcprivacy` says the build has no such SDK;
+      STORE-LISTING §2.6 says no diagnostics.
+- **Test first:** social sign-in with Firebase configured signs in nowhere else. **Verify:** auth K1.
+
+### OPH-511 — A reminder in the past, and "plan is done" too early
+
+Found: Epic 39 review (2026-12-22). DESIGN §26 C4, §20 C6.
+
+- [ ] Home's quick add and the AI quick add save "one hour before" even when that moment has passed
+      ("today 15:00" typed at 14:30 → a reminder at 14:00, shown as missed). The new-task form
+      stopped doing it (OPH-501); same rule at every place a task is made.
+- [ ] While a new device still pulls a large account, Home can say "Today's plan is done" before
+      today's open tasks arrive (and `today_done` counts it). `SyncEngine.isBehind` knows.
+- **Test first:** quick add 30 minutes before the deadline; a two-page first pull.
+
+### OPH-512 — Export: two leftovers
+
+Found: Epic 39 review (2026-12-22), pre-existing.
+
+- [ ] `GET /workspaces/:id/export/notes` still returns the ids of deleted projects and tags; the
+      tasks export and the app's zip leave them out (OPH-506). API.md with it.
+- [ ] Backing out of the Save dialog says "Couldn't make the export"; a cancel is not a failure
+      (`ExportReadySheet`, the note export's too).
+- **Test first:** API unit with a deleted project; the sheet with a cancelled save.
+
+### OPH-513 — Web alerts set to Off can be switched on again by asking
+
+Kritik yol: push-notifications. Found by reading in the Epic 39 review (2026-12-22), not reproduced.
+
+- [ ] With this browser's alerts Off, a plan pass that asks for permission may subscribe it again
+      (`WebNotificationsGateway.requestPermissions`). Reproduce first; Off must hold until the
+      person changes it. No defect → close with the line that prevents it.
+- **Test first:** `gateway_web_test.dart`, Off + first alarm → no subscription.
+
 ---
 
 ## Epic 36 follow-up 2 — walkthrough leftovers (minor)

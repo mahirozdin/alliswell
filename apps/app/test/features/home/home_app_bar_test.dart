@@ -11,6 +11,7 @@ import 'package:alliswell/src/features/auth/data/secret_store.dart';
 import 'package:alliswell/src/features/auth/data/token_storage.dart';
 import 'package:alliswell/src/features/auth/providers.dart';
 import 'package:alliswell/src/features/home/month_calendar.dart';
+import 'package:alliswell/src/features/tasks/ui/completed_screen.dart';
 import 'package:alliswell/src/core/persisted_prefs.dart';
 import 'package:alliswell/src/i18n/i18n.dart';
 import 'package:alliswell/src/search/providers.dart';
@@ -253,6 +254,29 @@ void main() {
     expect(find.byType(MonthCalendar), findsNothing);
     expect(find.byKey(const Key('home-quick-add')), findsOneWidget);
   });
+
+  // OPH-505: finished work is two taps from Home, whichever way it is drawn.
+  for (final board in [false, true]) {
+    testWidgets('the View menu opens Completed '
+        '(${board ? 'board' : 'list'})', (tester) async {
+      _size(tester, const Size(393, 852));
+      if (board) await localKv.set('alliswell_home_view', 'board');
+      await tester.pumpWidget(await _app(FakeApi()..seedTask(title: 'Bir')));
+      await tester.pumpAndSettle();
+      await _openViewMenu(tester);
+      final entry = find.byKey(const Key('home-view-completed'));
+      expect(
+        find.descendant(of: entry, matching: find.text('Completed')),
+        findsOneWidget,
+      );
+      await tester.tap(entry);
+      await tester.pumpAndSettle();
+      expect(find.byType(CompletedScreen), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('home-view-menu')), findsOneWidget);
+    });
+  }
 
   testWidgets('the filter field waits above the list; a pull reveals it', (
     tester,

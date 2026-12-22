@@ -363,7 +363,7 @@ class _NoteEditorState extends ConsumerState<_NoteEditor> {
     if (workspaceId == null || !mounted) return;
     await ref
         .read(noteStoreProvider)
-        .create(workspaceId, _doc.bodyFor(_titleText));
+        .create(workspaceId, _doc.bodyFor(_titleText), imported: true);
     if (!mounted) return;
     setState(() => _dirty = false);
     messenger.showSnackBar(SnackBar(content: Text('note.extSavedAsNote'.tr())));

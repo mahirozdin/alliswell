@@ -242,6 +242,10 @@ export default async function taskRoutes(app) {
             tagId: ULID_PARAM,
             dueFrom: { type: 'string', format: 'date-time' },
             dueTo: { type: 'string', format: 'date-time' },
+            // OPH-505: by completion moment, bounds as dueFrom/dueTo. Only a
+            // completed task has one — cancelling or reopening clears it.
+            completedFrom: { type: 'string', format: 'date-time' },
+            completedTo: { type: 'string', format: 'date-time' },
             urgent: { type: 'boolean' },
             // OPH-167: free-text search over title+description — the notes
             // `q` twin, riding the ft_tasks_title_description index that has
@@ -285,6 +289,8 @@ export default async function taskRoutes(app) {
       if (q.urgent !== undefined) query = query.where({ is_urgent: q.urgent });
       if (q.dueFrom) query = query.where('due_at', '>=', new Date(q.dueFrom));
       if (q.dueTo) query = query.where('due_at', '<=', new Date(q.dueTo));
+      if (q.completedFrom) query = query.where('completed_at', '>=', new Date(q.completedFrom));
+      if (q.completedTo) query = query.where('completed_at', '<=', new Date(q.completedTo));
       if (q.q) {
         query = query.whereRaw('MATCH(title, description) AGAINST (? IN NATURAL LANGUAGE MODE)', [
           q.q,

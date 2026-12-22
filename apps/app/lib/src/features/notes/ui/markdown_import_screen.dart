@@ -142,7 +142,7 @@ class _MarkdownImportScreenState extends ConsumerState<MarkdownImportScreen> {
         // title. Nothing is re-encoded on the way in any more.
         'contentMarkdown': _body,
         'contentFormat': 'markdown',
-      });
+      }, imported: true);
       messenger.showSnackBar(
         SnackBar(content: Text('note.mdImported'.tr(args: {'name': doc.name}))),
       );

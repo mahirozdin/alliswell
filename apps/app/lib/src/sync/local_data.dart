@@ -9,7 +9,7 @@ import '../search/search_recents.dart' show kSearchRecentsKey;
 import 'db/database.dart';
 import 'providers.dart' show kCreatedByRepullPrefix;
 import 'revocation.dart';
-import 'sync_engine.dart' show kInstallClientIdKey;
+import 'sync_engine.dart' show kFirstPullPrefix, kInstallClientIdKey;
 
 /// Whose replica this device holds (OPH-355, UI-AUDIT #3).
 ///
@@ -45,6 +45,7 @@ const List<String> kUserBoundKvPrefixes = [
   kReplicaOwnerKey,
   kSearchRecentsKey,
   kInstallClientIdKey,
+  kFirstPullPrefix,
 ];
 
 /// Writes that exist on this device and nowhere else: the outbox, plus what

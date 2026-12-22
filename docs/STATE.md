@@ -9,20 +9,20 @@
 > [CHANGELOG](../CHANGELOG.md). The full text as it stood before the 2026-09-26 cleanup:
 > `git show 85b6c1b:docs/STATE.md`.
 
-**Last updated:** 2026-11-29 — widget turu (OPH-495…497).
+**Last updated:** 2026-12-22 — Epic 39 kapandı.
 
 ## Snapshot
 
 |                          |                                                                                              |
 | ------------------------ | -------------------------------------------------------------------------------------------- |
-| Current phase            | **v1.24.0 son sürüm (2026-12-20).** Depolama sınırı ve göstergesi. |
-| Current epic             | **Epic 38** güvenlik düzeltmeleri (SEC-001…541), sonra Epic 36/37 follow-up'ları |
-| ➡️ **Next task**         | **SEC-001** — Fix security finding (api), Epic 38 security audit fixes |
-| Last completed           | Depolama sınırı ve göstergesi (OPH-498…499, ADR-0073). |
+| Current phase            | **v1.25.0 son sürüm (2026-12-22).** İlk değer, günün sonu, kendi verin. |
+| Current epic             | **Epic 38** güvenlik (SEC-001…541), sonra Epic 36/37 follow-up (OPH-509…513 orada) |
+| ➡️ **Next task**         | **SEC-001** — Fix security finding (api), Epic 38 |
+| Last completed           | Epic 39: ilk değer, günün sonu, kendi verin (OPH-500…508, v1.25.0). |
 
 ## Kullanıcıdan bekleyen (sahibin adımları)
 
-1. **Sunum** — v1.15.0 canlıda; kalan sıra uzantı deposunun `docs/DEMO.md` §A.3'ünde
+1. **Sunum** — v1.15.0 canlıda; kalan sıra uzantının `docs/DEMO.md` §A.3'ünde
    (demo tohumu → hazır olma → senaryo).
 2. **Dağıtım runner'da (ADR-0043):** uzantıda `DEPLOY_OVERLAY_REF` v1.15.0'ın overlay'ine (`01c2c26`)
    sabit, `DEPLOY_NODE_PATH` sunucunun Node 18'i (kutudaki `/opt/node24` argon2'yi derleyemez). Bir sürüm
@@ -58,8 +58,7 @@
     uygulamasının adresi, ör. `https://alliswell.space/app`) gir. Girilmezse "Parolamı unuttum"
     "sunucu e-posta göndermiyor" der; bağlantıyı sunucuda `password-reset-link` komutu verir.
 
-14. **OPH-369 Apple geri okuma** — Swift Mac'te derlendi (2026-10-17); kalan
-    DEVICE-CHECKS "Apple Takvim geri okuma" bölümü (iPhone + Mac). Geçerse "iki yönlü Apple"
+14. **OPH-369 Apple geri okuma** — kalan DEVICE-CHECKS "Apple Takvim geri okuma" bölümü (iPhone + Mac). Geçerse "iki yönlü Apple"
     metnine dönüş SAHİBİN kararı; dönülürse aynı değişiklikte: README, COMPARISON, SUPPORT(.tr),
     STORE-LISTING, landing `content*.js` + index sayfaları, `llms.txt`, web `index.html`/manifest ve
     `scripts/docs/check.mjs` APPLE_CLAIMS kapısı.
@@ -71,31 +70,27 @@
     Sonra DEVICE-CHECKS "Masaüstü indirmeleri". İsteğe bağlı: Authenticode sertifikası (ya da Azure
     Trusted Signing) + Windows işine signtool adımı → SmartScreen uyarısı kalkar.
 
-16. **OPH-376 Siri** — Swift Mac'te derlendi (2026-10-17); kalan DEVICE-CHECKS "Siri ve kısayollar"
+16. **OPH-376 Siri** — kalan DEVICE-CHECKS "Siri ve kısayollar"
     (EN ve TR Siri cümleleri, Kestirmeler/Spotlight görünürlüğü, Mac, Android uzun basma).
 
 17. **OPH-380 CalDAV** — sahip prod `.env`'de `CALDAV_ENABLED=true` yaptı (2026-10-17, alliswell.space'te açık); kalan
     DEVICE-CHECKS "CalDAV (iCloud / Nextcloud)": gerçek iCloud (uygulamaya özel parola, X-prop
     sağ kalıyor mu → CALDAV.md §4.4) ve gerçek Nextcloud; Apple cihazda çift ayna koruması.
-    Onay/bağlantı kesme metinlerini (EN+TR `calendar.caldav.*`) ve PRIVACY(.tr) bölümünü ürün/hukuk
-    metni olarak gözden geçir. alliswell.space'te açmak SAHİBİN kararı; açılana dek kamu metni
-    "sunucu yöneticisi açtığında" der. VTODO yönü (CALDAV.md §9: A bağlayıcı / B AllisWell CalDAV
+    Metinleri (EN+TR `calendar.caldav.*`, PRIVACY(.tr) bölümü) ürün/hukuk gözüyle oku. VTODO yönü (CALDAV.md §9: A bağlayıcı / B AllisWell CalDAV
     sunucusu) sahibin kararı.
 
-18. **M-01 GitHub About** — açıklama, homepage ve topics: `docs/store/github-about.md`'deki değerler
-    (hazır `gh repo edit` komutu orada). Bugünkü açıklama hâlâ "Open-source" diyor.
+18. **M-01 GitHub About** — `docs/store/github-about.md`'deki değerler (bugün "Open-source" diyor).
 
 19. **M-02 GitHub social preview** — Settings › General › Social preview › Edit ›
     `.github/social-preview.png` (1280×640, OPH-412).
 
-20. **OPH-412 hukuk metinleri** — `docs/TERMS.md`/`TERMS.tr.md` (canlıda `/terms`) taslağını sen ya
-    da hukukçu oku (ücret/kapanış bildirimi sözü, 13 yaş, Türk hukuku). Ticaret unvanının sicildeki
+20. **OPH-412 hukuk metinleri** — `docs/TERMS.md`/`TERMS.tr.md` taslağını sen ya da hukukçu oku. Ticaret unvanının sicildeki
     yazımını doğrula: her yerde "BUBIAPSS BILGI TEKNOLOJILERI ARGE LIMITED SIRKETI" (`company.js`,
     LICENSE, PRIVACY, mağaza satıcı adı); farklıysa hepsi birlikte değişir. PRIVACY.md "Self-hosting"
     bölümü işletmeciyi "APILLON BİLGİ TEKNOLOJİLERİ" diye anıyor; hangisi doğru?
 
-21. **#48 backfill** — "ilk eklenen cihaz" son 14 günde görülenlerden seçiliyor (önce web dışı) ki
-    eski kurulum alarmı yutmasın: varsayım (ADR-0069 #4), teyit et; değişecekse yayından önce.
+21. **#48 backfill** — "ilk eklenen cihaz" son 14 günde görülenlerden seçiliyor (önce web dışı):
+    varsayım (ADR-0069 #4), teyit et.
 
 22. **S-50 (#50)** — kapalı uygulamada widget WidgetKit yenilemesinde (15–60 dk) güncellenir,
     dakika garantisi yok. Onayla ya da D8.
@@ -103,7 +98,11 @@
 23. **OPH-485 (#50)** — widget'tan tamamlama kuyruktayken widget sunucudan çekmez; uygulama açılana
     dek dokunuştan önceki görünüm kalır. Böyle mi kalsın, yoksa çekip tamamlamayı üstüne mi koysun?
 
-Cihazda bakılacaklar (isteğe bağlı gözlem): [DEVICE-CHECKS.md](DEVICE-CHECKS.md).
+24. **Epic 39** — deploy'dan sonra üretimde bir kez `node apps/api/src/cli/cohort-report.js`
+    (SELF-HOSTING §6f): sonuçları bu taban çizgisi olmadan yargılama. Sürümle
+    birlikte mağaza formları ve açıklamaları (STORE-LISTING §1.4, §2.6: hesap kimliği artık yok).
+
+Cihazda bakılacaklar : [DEVICE-CHECKS.md](DEVICE-CHECKS.md).
 
 ## Sahip kararları (bağlayıcı — yeniden tartışılmaz)
 
@@ -112,6 +111,9 @@ Alana özgü kararlar [LESSONS.md](LESSONS.md)'de, alan başlıkları altında. 
 - **Depolama (2026-12-20, ADR-0073):** serviste kişi başına 500 MB dosya, başka sınır yok;
   self-host sınırsız.
 
+- **İlk değer turu (2026-12-22, Epic 39):** tur **bugünkü gibi hemen** başlar (ilk öğeden sonraya
+  alınmaz); izin ilk alarmda; Analytics'e hesap kimliği yok, kapatma anahtarı var; oyunlaştırma,
+  seri, sosyal ve dürtme bildirimi **asla**.
 - **Alarm ve widget turu (2026-11-12, Epic 36–37, #46–#50):** zil ekranı **yön A** (eşit 2 sütun
   ızgara, altta tam genişlik Onayla; çoklu alarmda liste + Tümünü ertele/onayla); aynı dakikadaki acil
   alarmlar **gruplanır, engellenmez** — tek alarm olarak çalar, form yalnız bilgi satırı gösterir,

@@ -86,6 +86,71 @@ void main() {
     expect(navigated, '/tasks/${id('T1')}');
   });
 
+  // ── OPH-503 ─────────────────────────────────────────────────────────────
+  Future<List<String>> tap(NotificationEvent event) async {
+    final went = <String>[];
+    await handleNotificationEvent(
+      event,
+      tasks: tasks,
+      reminders: reminders,
+      navigate: went.add,
+    );
+    return went;
+  }
+
+  test('tapping a group of several tasks opens Home, not the first', () async {
+    final group = {
+      'taskId': id('T1'),
+      'taskIds': [id('T1'), id('T2')],
+      'reminderIds': [id('R1'), id('R2')],
+    };
+    expect(await tap(NotificationEvent(payload: jsonEncode(group))), ['/home']);
+    // Two alarms of ONE task are still that task.
+    final one = {
+      'taskId': id('T1'),
+      'taskIds': [id('T1')],
+      'reminderIds': [id('R1'), id('R2')],
+    };
+    expect(await tap(NotificationEvent(payload: jsonEncode(one))), [
+      '/tasks/${id('T1')}',
+    ]);
+  });
+
+  test(
+    'a server push opens its task; a missing or malformed id, Home',
+    () async {
+      Future<List<String>> push(Map<String, dynamic> data) =>
+          tap(pushTapEvent(data));
+
+      expect(
+        await push({
+          'v': '1',
+          'type': 'reminder',
+          'reminderId': id('R1'),
+          'taskId': id('T1'),
+          'fireAt': '2030-06-01T09:00:00.000Z',
+          'alert': 'reminder_due',
+        }),
+        ['/tasks/${id('T1')}'],
+      );
+      expect(await push({}), ['/home']);
+      expect(
+        await push({'v': '1', 'type': 'notify', 'notificationId': id('N1')}),
+        ['/home'],
+      );
+      for (final bad in [
+        '',
+        'T1',
+        '../settings',
+        '${id('T1')}/x',
+        'ğüşiöç',
+        7,
+      ]) {
+        expect(await push({'taskId': bad}), ['/home'], reason: '$bad');
+      }
+    },
+  );
+
   test('complete action completes the task through the outbox', () async {
     await handle(kActionComplete);
     final task = await db.select(db.tasks).getSingle();

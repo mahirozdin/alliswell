@@ -193,6 +193,13 @@
             </intent-filter>
         </receiver>
 
+        <!-- OPH-508: Analytics sends screen_view by itself unless told not to;
+             PRIVACY.md says which screens are opened is not reported. Same in
+             both Info.plist files. -->
+        <meta-data
+            android:name="google_analytics_automatic_screen_reporting_enabled"
+            android:value="false" />
+
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

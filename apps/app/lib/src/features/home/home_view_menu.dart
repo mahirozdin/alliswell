@@ -27,6 +27,7 @@ class HomeViewMenuButton extends StatelessWidget {
     required this.onToggleCalendar,
     required this.onSort,
     required this.onEditColumns,
+    required this.onCompleted,
   });
 
   final bool isBoard;
@@ -39,11 +40,13 @@ class HomeViewMenuButton extends StatelessWidget {
   final VoidCallback onToggleCalendar;
   final ValueChanged<AwSortState> onSort;
   final VoidCallback onEditColumns;
+  final VoidCallback onCompleted;
 
   static const _list = 'view:list';
   static const _board = 'view:board';
   static const _calendar = 'calendar';
   static const _columns = 'columns';
+  static const _completed = 'completed';
   static const _reverse = 'sort:__reverse';
 
   @override
@@ -90,6 +93,14 @@ class HomeViewMenuButton extends StatelessWidget {
       ),
     );
 
+    // OPH-505: finished work, one entry from the list and from the board.
+    final completed = item(
+      key: const Key('home-view-completed'),
+      value: _completed,
+      label: 'completed.title'.tr(),
+      leading: Icons.check_circle_outline,
+    );
+
     return AwPopupMenuButton<String>(
       key: const Key('home-view-menu'),
       tooltip: 'home.viewMenu'.tr(),
@@ -103,6 +114,8 @@ class HomeViewMenuButton extends StatelessWidget {
             onToggleCalendar();
           case _columns:
             onEditColumns();
+          case _completed:
+            onCompleted();
           case _reverse:
             onSort(sort.reversed());
           default:
@@ -129,14 +142,15 @@ class HomeViewMenuButton extends StatelessWidget {
           selectable: true,
         ),
         const PopupMenuDivider(),
-        if (isBoard)
+        if (isBoard) ...[
           item(
             key: const Key('board-edit-columns'),
             value: _columns,
             label: 'board.editColumns'.tr(),
             leading: Icons.tune,
-          )
-        else ...[
+          ),
+          completed,
+        ] else ...[
           item(
             key: const Key('toggle-calendar'),
             value: _calendar,
@@ -147,6 +161,7 @@ class HomeViewMenuButton extends StatelessWidget {
                 ? Icons.calendar_month
                 : Icons.calendar_month_outlined,
           ),
+          completed,
           // §16: the order applies INSIDE each day group; the board's
           // columns carry their own, so it is offered on the list only.
           const PopupMenuDivider(),

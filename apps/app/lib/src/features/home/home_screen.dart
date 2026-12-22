@@ -7,9 +7,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/date_format.dart';
+import '../../core/day_boundary.dart';
 import '../../core/recurrence.dart';
 import '../../core/recurrence_text.dart';
 import '../../core/error_messages.dart';
+import '../../core/firebase/usage_providers.dart';
 import '../../core/fold.dart';
 import '../../core/list_sort.dart';
 import '../../core/pending_deletes.dart';
@@ -50,6 +52,7 @@ import '../tasks/data/task_sort.dart';
 import '../tasks/providers.dart';
 import '../tasks/ui/quick_add_bar.dart';
 import '../tasks/ui/quick_add_text_controller.dart';
+import '../tasks/ui/task_create_sheet.dart' show showTaskCreateSheet;
 import '../tasks/ui/task_tile.dart';
 import '../workspaces/workspaces.dart';
 import 'home_board.dart';
@@ -192,6 +195,32 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       if (!ref.read(canProvider('tasks.create'))) return;
       showHomeTaskCreateSheet(context, ref);
     });
+  }
+
+  /// OPH-501 (ADR-0074, DESIGN §50 F3): the one place a first-run choice is
+  /// tapped. Each opens a real creation; nothing is saved here, and the answer
+  /// is not kept.
+  void _onFirstItem(HomeFirstItem item) {
+    unawaited(ref.read(usageStatsProvider)?.firstRunChoice(item.name));
+    switch (item) {
+      case HomeFirstItem.task:
+        // What is already typed is the person's own; the example yields.
+        if (_quickAddController.text.trim().isEmpty) {
+          final example = 'home.firstRunTaskExample'.tr();
+          _quickAddController.value = TextEditingValue(
+            text: example,
+            selection: TextSelection.collapsed(offset: example.length),
+          );
+        }
+        _quickAddFocus.requestFocus();
+      case HomeFirstItem.alarm:
+        showTaskCreateSheet(
+          context,
+          initialDue: awFirstAlarmTime(ref.read(alarmClockProvider)()),
+        );
+      case HomeFirstItem.note:
+        context.go('/notes/new');
+    }
   }
 
   @override
@@ -637,6 +666,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         onSort: (next) =>
             ref.read(tasksSortProvider.notifier).set(next.encode()),
         onEditColumns: () => showBoardColumnsSheet(context, ref),
+        onCompleted: () => context.push('/settings/completed'),
       ),
     ];
 
@@ -686,9 +716,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   for (final t in items)
                     if (t.tagIds.contains(tagFilter)) t,
                 ];
+          final now = DateTime.now();
+          final completedToday = awWithoutPending(
+            ref.watch(completedSinceProvider(awStartOfDay(now))).value ??
+                const <Task>[],
+            ref.watch(pendingDeletesProvider),
+            (t) => t.id,
+          );
           final groups = groupTasksForHome(
             visible,
-            now: DateTime.now(),
+            now: now,
             selectedDay: selectedDay,
             events: events,
             // OPH-305: the grouping is Home's spine and never a preference;
@@ -697,7 +734,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ref.watch(tasksSortProvider),
               kTaskSortChoices,
             ),
+            // OPH-504: a filtered list cannot say the whole day is done.
+            completed: tagFilter != null ? const [] : completedToday,
           );
+          // OPH-508: a day whose plan is done, once. An empty Home says so in
+          // its own words ("all caught up") instead of the line.
+          if (tagFilter == null &&
+              (groups.any((g) => g.doneToday > 0) ||
+                  (groups.isEmpty && completedToday.isNotEmpty))) {
+            unawaited(ref.read(usageStatsProvider)?.todayDone(now));
+          }
           _sectionOfTask = {
             for (final group in groups)
               for (final item in group.items)
@@ -845,7 +891,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                                 controller: _wideScroll,
                                                 flashId: _flashId,
                                                 flashKey: _flashKey,
-                                                quickAddFocus: _quickAddFocus,
+                                                onFirstItem: _onFirstItem,
                                               ),
                                             ),
                                     ),
@@ -947,7 +993,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         // must not eat the pull.
                         child: _HomeEmpty(
                           physics: const NeverScrollableScrollPhysics(),
-                          quickAddFocus: _quickAddFocus,
+                          onFirstItem: _onFirstItem,
                         ),
                       ),
                     if (!searching && groups.isNotEmpty)
@@ -1004,7 +1050,7 @@ class _GroupedTaskList extends StatelessWidget {
     this.controller,
     this.flashId,
     this.flashKey,
-    this.quickAddFocus,
+    required this.onFirstItem,
   });
 
   final List<HomeGroup> groups;
@@ -1014,8 +1060,8 @@ class _GroupedTaskList extends StatelessWidget {
   final String? flashId;
   final GlobalKey? flashKey;
 
-  /// The quick-add field the first-run empty state's button focuses.
-  final FocusNode? quickAddFocus;
+  /// A tapped choice of the first-run empty state.
+  final ValueChanged<HomeFirstItem> onFirstItem;
 
   @override
   Widget build(BuildContext context) {
@@ -1023,7 +1069,7 @@ class _GroupedTaskList extends StatelessWidget {
     if (groups.isEmpty) {
       return _HomeEmpty(
         physics: const AlwaysScrollableScrollPhysics(),
-        quickAddFocus: quickAddFocus,
+        onFirstItem: onFirstItem,
       );
     }
     return ListView(
@@ -1045,15 +1091,15 @@ class _GroupedTaskList extends StatelessWidget {
 /// Home's "nothing to do" state — shared by both layouts so it reads the same
 /// in the wide ListView and the narrow SliverFillRemaining.
 class _HomeEmpty extends ConsumerWidget {
-  const _HomeEmpty({this.physics, this.quickAddFocus});
+  const _HomeEmpty({this.physics, required this.onFirstItem});
 
   /// See [AwEmptyState.physics]: always-scrollable in the wide layout (it IS
   /// the scrollable), never-scrollable inside the narrow sliver (the
   /// CustomScrollView above it owns the gesture).
   final ScrollPhysics? physics;
 
-  /// See [_GroupedTaskList.quickAddFocus].
-  final FocusNode? quickAddFocus;
+  /// See [_GroupedTaskList.onFirstItem].
+  final ValueChanged<HomeFirstItem> onFirstItem;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1097,28 +1143,34 @@ class _HomeEmpty extends ConsumerWidget {
     // reads as done — the first-run face appearing a frame later is fine,
     // telling a busy user "no tasks yet" is not.
     if (ref.watch(hasAnyTaskProvider).value == false) {
-      final canCreate = ref.watch(canProvider('tasks.create'));
+      final canTask = ref.watch(canProvider('tasks.create'));
+      final choices = [
+        if (canTask) HomeFirstItem.task,
+        // An alarm this role cannot arm would never ring.
+        if (canTask && ref.watch(canProvider('alarms.create_urgent')))
+          HomeFirstItem.alarm,
+        if (ref.watch(canProvider('notes.create'))) HomeFirstItem.note,
+      ];
       return AwEmptyState(
         key: const Key('home-empty-first-run'),
         icon: Icons.add_task,
         title: 'home.firstRunTitle'.tr(),
-        message: 'home.firstRunBody'.tr(),
+        message: (choices.isEmpty ? 'home.firstRunBody' : 'home.firstRunAsk')
+            .tr(),
         physics: physics,
         action: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (canCreate)
-              FilledButton.icon(
-                key: const Key('home-empty-add-first'),
-                onPressed: () => quickAddFocus?.requestFocus(),
-                icon: const Icon(Icons.add),
-                label: Text('home.firstRunAdd'.tr()),
-              ),
+            if (choices.isNotEmpty)
+              _FirstItemChoices(choices: choices, onPick: onFirstItem),
             const SizedBox(height: AwSpace.x2),
             TextButton(
               key: const Key('home-empty-import'),
               onPressed: () => context.push('/settings/import'),
-              child: Text('home.firstRunImport'.tr()),
+              child: Text(
+                'home.firstRunImport'.tr(),
+                textAlign: TextAlign.center,
+              ),
             ),
           ],
         ),
@@ -1130,6 +1182,63 @@ class _HomeEmpty extends ConsumerWidget {
       title: 'home.allCaughtUp'.tr(),
       message: 'home.allCaughtUpBody'.tr(),
       physics: physics,
+    );
+  }
+}
+
+/// The first-run choices (OPH-501): equal tiles side by side, or rows under
+/// each other where large text would break their words.
+class _FirstItemChoices extends StatelessWidget {
+  const _FirstItemChoices({required this.choices, required this.onPick});
+
+  final List<HomeFirstItem> choices;
+  final ValueChanged<HomeFirstItem> onPick;
+
+  Widget _button(HomeFirstItem item, {required bool stacked}) {
+    final (icon, label) = switch (item) {
+      HomeFirstItem.task => (Icons.task_alt, 'home.firstRunTask'.tr()),
+      HomeFirstItem.alarm => (Icons.alarm, 'home.firstRunAlarm'.tr()),
+      HomeFirstItem.note => (AppSection.notes.icon, 'home.firstRunNote'.tr()),
+    };
+    return FilledButton.tonal(
+      key: Key('home-first-${item.name}'),
+      style: FilledButton.styleFrom(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AwSpace.x2,
+          vertical: AwSpace.x3,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AwRadius.m),
+        ),
+      ),
+      onPressed: () => onPick(item),
+      child: Flex(
+        direction: stacked ? Axis.horizontal : Axis.vertical,
+        mainAxisSize: MainAxisSize.min,
+        spacing: stacked ? AwSpace.x2 : AwSpace.x1,
+        children: [Icon(icon), Text(label)],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final buttons = [
+      for (final item in choices) _button(item, stacked: stacked),
+    ];
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 360),
+      child: stacked
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: AwSpace.x2,
+              children: buttons,
+            )
+          : Row(
+              spacing: AwSpace.x2,
+              children: [for (final button in buttons) Expanded(child: button)],
+            ),
     );
   }
 }
@@ -1351,8 +1460,58 @@ List<Widget> buildHomeGroupRows(
             ),
           },
         ),
+      if (group.doneToday > 0)
+        _HomeSectionRow(
+          section: homeSectionKey(group),
+          child: _DayDoneLine(count: group.doneToday),
+        ),
     ],
   ];
+}
+
+/// "Today's plan is done · N tasks" and the way to them (OPH-504, DESIGN §20
+/// C6): the last line of Today, plain text on the page.
+class _DayDoneLine extends StatelessWidget {
+  const _DayDoneLine({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = theme.colorScheme.onSurfaceVariant;
+    return Padding(
+      key: const Key('home-day-done'),
+      padding: const EdgeInsetsDirectional.only(start: AwSpace.x1),
+      // Large text puts the link under the sentence instead of squeezing it.
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: AwSpace.x2,
+            children: [
+              Icon(Icons.check_circle_outline, size: 18, color: color),
+              Flexible(
+                child: Text(
+                  (count == 1 ? 'home.dayDoneOne' : 'home.dayDoneOther').tr(
+                    args: {'n': '$count'},
+                  ),
+                  style: theme.textTheme.bodyMedium?.copyWith(color: color),
+                ),
+              ),
+            ],
+          ),
+          TextButton(
+            key: const Key('home-day-done-link'),
+            onPressed: () => context.push('/settings/completed'),
+            child: Text('completed.title'.tr()),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// A Home section header (OPH-401, DESIGN §47 S1–S3): the name in the

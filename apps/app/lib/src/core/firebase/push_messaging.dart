@@ -8,7 +8,8 @@ import '../../notifications/platform_matrix.dart';
 
 import 'firebase_bootstrap.dart';
 
-/// The FCM registration token, and nothing else (OPH-319, ADR-0038 §6).
+/// The FCM registration token (OPH-319, ADR-0038 §6) and the taps on a visible
+/// push (OPH-503).
 ///
 /// ── IT IS OPTIONAL THE SAME WAY EVERY OTHER FIREBASE PIECE IS ─────────────
 ///
@@ -40,10 +41,12 @@ class AwPushMessaging {
   /// matter most — a browser, and a fresh clone — would be unreachable code.
   AwPushMessaging({
     FirebaseMessaging? plugin,
+    Stream<RemoteMessage>? opened,
     bool? isWeb,
     bool Function()? isConfigured,
     String? platformId,
   }) : _messaging = plugin,
+       _openedMessages = opened,
        _isWeb = isWeb ?? kIsWeb,
        _isConfigured = isConfigured ?? _firebaseConfigured,
        _platformId =
@@ -53,6 +56,7 @@ class AwPushMessaging {
   static bool _firebaseConfigured() => AwFirebase.isConfigured;
 
   final FirebaseMessaging? _messaging;
+  final Stream<RemoteMessage>? _openedMessages;
   final bool _isWeb;
   final bool Function() _isConfigured;
   final String? _platformId;
@@ -91,6 +95,40 @@ class AwPushMessaging {
     } on Object catch (error) {
       debugPrint('AllisWell: token refreshes unavailable ($error)');
       return const Stream<String>.empty();
+    }
+  }
+
+  /// Every tap on a visible push (OPH-503): the one that launched the app,
+  /// then each later one. Null when this build has no messaging.
+  ///
+  /// Once per message: Android announces a tap on the running app AND keeps it
+  /// for [FirebaseMessaging.getInitialMessage], so asking late reads it twice.
+  StreamSubscription<RemoteMessage>? listenTaps(
+    void Function(Map<String, dynamic> data) onTap,
+  ) {
+    if (!isAvailable) return null;
+    final seen = <String>{};
+    void once(RemoteMessage message) {
+      final id = message.messageId;
+      if (id == null || seen.add(id)) onTap(message.data);
+    }
+
+    try {
+      final later = (_openedMessages ?? FirebaseMessaging.onMessageOpenedApp)
+          .listen(once);
+      unawaited(
+        _plugin.getInitialMessage().then<void>(
+          (message) {
+            if (message != null) once(message);
+          },
+          onError: (Object error) =>
+              debugPrint('AllisWell: launch push unavailable ($error)'),
+        ),
+      );
+      return later;
+    } on Object catch (error) {
+      debugPrint('AllisWell: push taps unavailable ($error)');
+      return null;
     }
   }
 

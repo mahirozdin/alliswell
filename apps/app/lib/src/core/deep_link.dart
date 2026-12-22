@@ -71,6 +71,9 @@ DateTime? awParseDayParam(String? raw) {
 /// valid id. Anything that fails this is not routed.
 final RegExp _ulid = RegExp(r'^[0-9ABCDEFGHJKMNPQRSTVWXYZ]{26}$');
 
+/// Whether [raw] may stand in a route: the rule every link here obeys.
+bool awIsUlid(String raw) => _ulid.hasMatch(raw);
+
 /// Resolves an incoming URL to an in-app location, or null when there is
 /// nothing sensible to do with it.
 ///

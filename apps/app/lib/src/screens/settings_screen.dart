@@ -8,6 +8,7 @@ import 'package:markdown_forge/markdown_forge.dart';
 import '../core/app_version.dart';
 import '../core/date_format.dart';
 import '../core/date_input.dart';
+import '../core/firebase/usage_providers.dart';
 import '../core/persisted_prefs.dart';
 import '../core/server_url.dart' show prettyServerUrl;
 import '../features/ai/ui/ai_settings_card.dart';
@@ -414,7 +415,10 @@ class SettingsScreen extends ConsumerWidget {
                 // Read from the bundle, not retyped — a hardcoded string here
                 // silently lied about the version for three releases.
                 applicationVersion: ref.watch(appVersionProvider),
-                aboutBoxChildren: [Text('settings.aboutBody'.tr())],
+                aboutBoxChildren: [
+                  Text('settings.aboutBody'.tr()),
+                  const _UsageStatsRow(),
+                ],
               ),
             ],
           ),
@@ -476,6 +480,26 @@ class _AccountAddress extends StatelessWidget {
 }
 
 /// One row of the index: icon, name, and what it holds.
+/// "Usage statistics" (OPH-508, DESIGN §32 S2): the About box's one switch,
+/// there only where the build has Analytics to switch.
+class _UsageStatsRow extends ConsumerWidget {
+  const _UsageStatsRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final enabled = ref.watch(usageStatsSwitchProvider);
+    if (enabled == null) return const SizedBox.shrink();
+    return SwitchListTile(
+      key: const Key('settings-usage-stats'),
+      contentPadding: EdgeInsets.zero,
+      title: Text('settings.usageStats'.tr()),
+      subtitle: Text('settings.usageStatsSub'.tr()),
+      value: enabled,
+      onChanged: ref.read(usageStatsSwitchProvider.notifier).set,
+    );
+  }
+}
+
 class _GroupRow extends StatelessWidget {
   const _GroupRow({
     required this.keyName,
@@ -945,6 +969,14 @@ class SettingsDataScreen extends StatelessWidget {
               trailing: const Icon(Icons.chevron_right),
               onTap: () => context.push('/settings/import'),
             ),
+            ListTile(
+              key: const Key('settings-export'),
+              leading: const Icon(Icons.folder_zip_outlined),
+              title: Text('export.title'.tr()),
+              subtitle: Text('export.sub'.tr()),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push('/settings/export'),
+            ),
             // OPH-186 (DESIGN §20 C4): the archive of finished work. Home
             // keeps today's; everything older lives here.
             ListTile(
@@ -1113,7 +1145,8 @@ class _DeleteAccountCard extends ConsumerWidget {
 /// Feedback round 6: the alarm-permission status row. It reports what the OS
 /// will actually let an urgent alarm do — in plain language, worst problem
 /// first — and a tap re-runs the permission flow (Android: deep-links to the
-/// "Alarms & reminders" special access when that is the missing piece).
+/// "Alarms & reminders" special access when that is the missing piece). A
+/// device that was never asked says so neutrally, and the tap asks (OPH-500).
 class _AlarmStatusTile extends ConsumerStatefulWidget {
   const _AlarmStatusTile();
 
@@ -1168,12 +1201,8 @@ class _AlarmStatusTileState extends ConsumerState<_AlarmStatusTile> {
   }
 
   Future<void> _request() async {
-    final gateway = ref.read(notificationsGatewayProvider);
-    try {
-      await gateway.requestPermissions();
-    } catch (_) {
-      // Denials and missing platform surfaces both just re-probe below.
-    }
+    // Nothing awaited before it: Safari only prompts from inside the tap.
+    await ref.read(alarmPermissionPromptsProvider).ask();
     // A block body: `() => _support = _probe()` RETURNS the Future it assigns,
     // and setState refuses a callback that returns one (#19 found it).
     if (mounted) {
@@ -1209,6 +1238,9 @@ class _AlarmStatusTileState extends ConsumerState<_AlarmStatusTile> {
             ? 'settings.alarms.checking'.tr()
             : problem != null
             ? 'alarm.problem.${problem.name}'.tr()
+            // OPH-500: asked at the first alarm; not a problem, so no amber.
+            : support.notAskedYet
+            ? 'settings.alarms.notAsked'.tr()
             : support.criticalAlertsEnabled
             ? 'settings.alarms.readyCritical'.tr()
             : 'settings.alarms.ready'.tr();
@@ -1219,6 +1251,8 @@ class _AlarmStatusTileState extends ConsumerState<_AlarmStatusTile> {
               leading: Icon(
                 problem != null
                     ? Icons.alarm_off_outlined
+                    : support?.notAskedYet ?? false
+                    ? Icons.alarm_outlined
                     : Icons.alarm_on_outlined,
                 // OPH-393: a delivery problem is a warning (amber), not an
                 // error — red is for overdue and destructive (§3.3).
@@ -1254,6 +1288,9 @@ class _AlarmStatusTileState extends ConsumerState<_AlarmStatusTile> {
     setState(() => _testing = true);
     final messenger = ScaffoldMessenger.of(context);
     try {
+      // The rehearsal may be the first alarm this device ever sets (OPH-500).
+      await ref.read(alarmPermissionPromptsProvider).once();
+      if (!mounted) return;
       final delivery = await ref
           .read(notificationsGatewayProvider)
           .scheduleTestAlarm(
@@ -1300,7 +1337,12 @@ class _AlarmStatusTileState extends ConsumerState<_AlarmStatusTile> {
         SnackBar(content: Text('settings.alarms.testFailed'.tr())),
       );
     } finally {
-      if (mounted) setState(() => _testing = false);
+      if (mounted) {
+        setState(() {
+          _testing = false;
+          _support = _probe();
+        });
+      }
     }
   }
 }

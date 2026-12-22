@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../core/kv/local_kv.dart';
 import '../gateway.dart';
 import 'alert_cache.dart';
 import 'push_host.dart';
@@ -68,7 +69,10 @@ class WebNotificationsGateway implements NotificationsGateway {
     /// Read at write time and stored WITH the words, because the service
     /// worker must not be the place a preference lives.
     this.alertMode = _defaultAlertMode,
-  }) {
+
+    /// Where "this browser was asked" is kept (OPH-500).
+    LocalKv? kv,
+  }) : _kv = kv ?? localKv {
     _clicks = host.notificationClicks.listen(
       (payload) => emit(NotificationEvent(payload: payload)),
     );
@@ -81,6 +85,7 @@ class WebNotificationsGateway implements NotificationsGateway {
   final AlertCache cache;
   final AlertText fallback;
   final WebAlertMode Function() alertMode;
+  final LocalKv _kv;
 
   StreamSubscription<String>? _clicks;
 
@@ -116,6 +121,7 @@ class WebNotificationsGateway implements NotificationsGateway {
     if (!host.isSupported) return false;
 
     final permission = await host.requestPermission();
+    await _kv.set(kNotificationsAskedKey, 'true');
     if (permission != WebPushPermission.granted) return false;
 
     // Asked BEFORE subscribing on purpose: without a key there is nothing to
@@ -129,6 +135,26 @@ class WebNotificationsGateway implements NotificationsGateway {
 
     onSubscriptionChanged?.call();
     return true;
+  }
+
+  Future<void>? _restoring;
+
+  /// Subscribes a browser that allowed us and has no subscription any more
+  /// (OPH-500). It opens no prompt, so it does not wait for an alarm: one set
+  /// on the phone reaches this browser only through that subscription. Once
+  /// per session; never throws.
+  Future<void> restoreSubscription() => _restoring ??= _restore();
+
+  Future<void> _restore() async {
+    try {
+      if (!host.isSupported) return;
+      if (await host.permission() != WebPushPermission.granted) return;
+      if (await subscription() != null) return;
+      if (alertMode() == WebAlertMode.off) return; // dropped on purpose
+      await requestPermissions();
+    } on Object {
+      // Offline, or the server would not say: the probe names what is missing.
+    }
   }
 
   /// Whether this browser plays a sound even for a notification that asked
@@ -170,6 +196,7 @@ class WebNotificationsGateway implements NotificationsGateway {
       );
     }
 
+    await _restoring;
     final permission = await host.permission();
     final granted = permission == WebPushPermission.granted;
     final subscribed = granted && (await subscription()) != null;
@@ -191,6 +218,12 @@ class WebNotificationsGateway implements NotificationsGateway {
         WebPushPermission.prompt => WebPermissionState.prompt,
         WebPushPermission.denied => WebPermissionState.denied,
       },
+      // A browser that would still ask and never was (OPH-500). Once asked and
+      // left unanswered (Safari and Firefox show nothing outside a tap), the
+      // strip's button is the tap it needs.
+      notificationsNotAsked:
+          permission == WebPushPermission.prompt &&
+          await _kv.get(kNotificationsAskedKey) == null,
     );
   }
 
@@ -284,6 +317,7 @@ class WebNotificationsGateway implements NotificationsGateway {
 
   /// Feeds a tap that reached us from the service worker. Wiring the message
   /// channel is OPH-314's half; the seam is here so that lands as one line.
+  @override
   void emit(NotificationEvent event) {
     if (!_events.isClosed) _events.add(event);
   }

@@ -1,7 +1,7 @@
 {
   "info": {
     "_postman_id": "7096efc4-0000-4000-8000-7096efc40000",
-    "name": "AllisWell REST API v1.24.0",
+    "name": "AllisWell REST API v1.25.0",
     "description": "Generated from the AllisWell OpenAPI spec — see https://alliswell.space/docs/api\n\nSet `apiKey` to a personal key (Settings → API access and management) and `workspaceId` to the workspace it belongs to; `GET /api/v1/me` lists yours. The few endpoints a key may not open are marked and use `sessionJwt` instead.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
@@ -4407,6 +4407,48 @@
           }
         },
         {
+          "name": "GET /api/v1/workspaces/{workspaceId}/export/tasks",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/workspaces/{{workspaceId}}/export/tasks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workspaces",
+                "{{workspaceId}}",
+                "export",
+                "tasks"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "100",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "includeArchived",
+                  "value": "true",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Accepts either a session JWT or a personal API key."
+          }
+        },
+        {
           "name": "POST /api/v1/workspaces/{workspaceId}/import/tasks",
           "request": {
             "method": "POST",
@@ -4492,6 +4534,18 @@
                 },
                 {
                   "key": "dueTo",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "completedFrom",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "completedTo",
                   "value": "",
                   "description": "",
                   "disabled": true

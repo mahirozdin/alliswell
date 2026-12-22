@@ -201,6 +201,10 @@ Three things have to survive, and only one of them is the database.
 | **The objects** | your S3 bucket / `storage` volume | Every attachment; the rows that name them survive and point at nothing |
 | **The keys in `.env`** | `.env` | Explained below, and it is the one people miss |
 
+Settings ▸ Data ▸ "Export everything" is not this backup: it is one person's own copy of their
+tasks, projects, tags and notes, made on their device, with no attachments and no way to restore
+a server from it.
+
 ### Take a backup
 
 ```bash
@@ -475,6 +479,35 @@ The block is all-or-nothing. A host without `SMTP_FROM` or `APP_PUBLIC_URL`, or 
 password, stops the API at boot with the missing names. The form gives the same answer whether an
 address has an account or not. It mails at most three links per account per hour. Setting the new
 password signs the account out everywhere, and a second factor stays on.
+
+## 6f. Do people stay? The cohort report
+
+If other people use your server, one command says whether they found a use for it
+([ADR-0075](adr/0075-product-metrics-from-the-operators-own-database.md)):
+
+```bash
+docker compose -f docker-compose.selfhost.yml exec api \
+  node apps/api/src/cli/cohort-report.js --weeks 12
+```
+
+It prints one row per week of sign-ups (weeks start on Monday, UTC): how many people signed up, made
+something in their first 10 minutes and first day, were active in weeks 1, 2 and 4, and came back
+after three quiet days; then which doors (app, MCP, import) and platforms they use, how many
+silenced an alarm, and how many asked for their account to be deleted. `--weeks` takes 1 to 104
+(default 12) and `--json` prints the same for a script. From a source checkout, run
+`npm run cohort:report -- --weeks 12`.
+
+It only reads your database and sends nothing anywhere. It prints groups, never a name, an address
+or an id, and never a group smaller than five:
+
+| Cell | Means |
+| --- | --- |
+| `<5` | one to four people |
+| `>15` | everyone but one to four people |
+| `*` | withheld, because it would give a group of one to four away |
+| `—` | not known: the period is not over for everyone in that week, or, for "deletion pending", such accounts are purged by now |
+
+Accounts already purged leave no row, so they are missing from every number.
 
 ## 7. Using your own database or Redis
 

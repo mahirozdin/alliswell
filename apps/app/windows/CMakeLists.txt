@@ -57,6 +57,12 @@ add_subdirectory("runner")
 # them to the application.
 include(flutter/generated_plugins.cmake)
 
+# firebase_auth's Windows sources trip C4238 on current MSVC, and /WX above
+# turns that into a build failure (v1.24.0 shipped without a Windows zip).
+if(TARGET firebase_auth_plugin)
+  target_compile_options(firebase_auth_plugin PRIVATE /wd"4238")
+endif()
+
 
 # === Installation ===
 # Support files are copied into place next to the executable, so that it can

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:markdown_forge/markdown_forge.dart';
 
 import '../../core/api_exception.dart';
+import '../../core/firebase/usage_providers.dart';
 import '../../core/list_sort.dart';
 import '../../core/persisted_prefs.dart';
 import '../../sync/providers.dart';
@@ -17,9 +18,17 @@ export 'data/note_store.dart'
 
 /// Local-first store (OPH-054): reads watch the drift replica, writes are
 /// optimistic + outbox'd.
-final noteStoreProvider = Provider<NoteStore>(
-  (ref) => NoteStore(ref.watch(databaseProvider), () => pokeSync(ref)),
-);
+final noteStoreProvider = Provider<NoteStore>((ref) {
+  final first = firstItemReporter(
+    ref.watch(usageStatsProvider),
+    ref.watch(currentUserIdProvider),
+  );
+  return NoteStore(
+    ref.watch(databaseProvider),
+    () => pokeSync(ref),
+    onCreated: () => first?.call('note'),
+  );
+});
 
 /// Note history (OPH-269) — an ONLINE surface: the list is fetched when the
 /// screen opens and never cached in the replica (DESIGN §35 V6, the OPH-265

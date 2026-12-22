@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:alliswell/src/core/kv/local_kv.dart';
 import 'package:alliswell/src/notifications/gateway.dart';
 import 'package:alliswell/src/notifications/web/alert_cache.dart';
 import 'package:alliswell/src/notifications/web/gateway_web.dart';
@@ -18,7 +20,11 @@ class _FakeHost implements WebPushHost {
     this.granted = WebPushPermission.prompt,
     this.subscribeFails = false,
     this.ignoresSilence = false,
+    this.answer = WebPushPermission.granted,
   });
+
+  /// What an unanswered prompt becomes when it is asked.
+  final WebPushPermission answer;
 
   @override
   bool isSupported;
@@ -40,7 +46,7 @@ class _FakeHost implements WebPushHost {
   @override
   Future<WebPushPermission> requestPermission() async {
     if (granted == WebPushPermission.prompt) {
-      granted = WebPushPermission.granted;
+      granted = answer;
     }
     return granted;
   }
@@ -137,7 +143,37 @@ final _plannedForReminder = PlannedNotification(
 );
 
 void main() {
+  // The gateway remembers whether this browser was asked (OPH-500).
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    await localKv.remove(kNotificationsAskedKey);
+  });
+
   group('asking the browser', () {
+    // OPH-500: with no alarm nobody asks any more, and a browser that allowed
+    // us long ago must not need one to get its lost subscription back.
+    test('a lost subscription comes back without a prompt', () async {
+      final host = _FakeHost(granted: WebPushPermission.granted);
+      var changed = 0;
+      final gateway = _gatewayFor(host, onChanged: () => changed += 1);
+      unawaited(gateway.restoreSubscription());
+      final support = await gateway.alarmSupport();
+      expect(support.worstProblem, isNull, reason: 'no "finish setup" strip');
+      expect(host.subscribedWithKey, 'server-vapid-key');
+      expect(changed, 1);
+    });
+
+    test('restoring asks nobody and respects "off"', () async {
+      final fresh = _FakeHost();
+      await _gatewayFor(fresh).restoreSubscription();
+      expect(await fresh.permission(), WebPushPermission.prompt);
+      expect(fresh.subscribedWithKey, isNull);
+
+      final off = _FakeHost(granted: WebPushPermission.granted);
+      await _gatewayFor(off, mode: WebAlertMode.off).restoreSubscription();
+      expect(off.subscribedWithKey, isNull);
+    });
+
     test('a granted prompt subscribes and says who to tell', () async {
       final host = _FakeHost();
       var told = 0;
@@ -187,8 +223,19 @@ void main() {
       },
     );
 
-    test('an unanswered prompt is the one refusal asking can fix', () async {
+    // OPH-500: nothing to remind of yet, so nobody asked and nothing is wrong.
+    test('a browser that was never asked is not a problem', () async {
       final support = await _gatewayFor(_FakeHost()).alarmSupport();
+      expect(support.worstProblem, isNull);
+      expect(support.notAskedYet, isTrue);
+    });
+
+    test('an unanswered prompt is the one refusal asking can fix', () async {
+      // Safari and Firefox outside a tap: asked, and nothing was shown.
+      final gateway = _gatewayFor(_FakeHost(answer: WebPushPermission.prompt));
+      expect(await gateway.requestPermissions(), isFalse);
+      final support = await gateway.alarmSupport();
+      expect(support.notAskedYet, isFalse);
       expect(support.notificationsEnabled, isFalse);
       expect(support.webPermission, WebPermissionState.prompt);
       expect(support.worstProblem, AlarmProblem.webPermissionPrompt);

@@ -6,6 +6,9 @@ import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:firebase_performance/firebase_performance.dart';
 import 'package:flutter/foundation.dart';
 
+import '../kv/local_kv.dart';
+import 'usage_stats.dart';
+
 /// Firebase, as an **optional** dependency (ADR-0025).
 ///
 /// AllisWell's source is public and its credentials are not: the platform config
@@ -30,20 +33,20 @@ class AwFirebase {
   /// config file, which is a supported state and not an error.
   static bool get isConfigured => _configured;
 
-  static FirebaseAnalytics? _analytics;
-
-  /// Analytics, or null when Firebase is not configured. Prefer [logEvent] and
-  /// [setUser] over touching this — they are null-safe by construction.
-  static FirebaseAnalytics? get analytics => _analytics;
-
-  /// The observer to hand to `MaterialApp.router`, or null. Null is fine:
-  /// `observers: [?AwFirebase.navigatorObserver]` drops it.
-  static FirebaseAnalyticsObserver? navigatorObserver;
+  /// The usage statistics, or null where there is no Analytics (OPH-508).
+  /// Read through `usageStatsProvider`; this file is the only one that may
+  /// touch the plugin (`npm run check:analytics-events`).
+  static UsageStats? get usage => _usage;
+  static UsageStats? _usage;
 
   /// Initialise Firebase and wire crash + performance reporting.
   ///
   /// Returns whether Firebase came up. Safe to call more than once; safe to call
   /// on a platform with no config. Never throws.
+  ///
+  /// [collectionEnabled] is the BUILD's choice and covers all three collectors
+  /// (docs/FIREBASE.md §3). The person's own switch is Analytics only and lives
+  /// in [UsageStats].
   static Future<bool> bootstrap({
     FirebaseOptions? options,
     bool collectionEnabled = true,
@@ -103,14 +106,28 @@ class AwFirebase {
 
   static Future<void> _wireAnalytics({required bool collectionEnabled}) async {
     try {
-      final analytics = FirebaseAnalytics.instance;
-      await analytics.setAnalyticsCollectionEnabled(collectionEnabled);
-      _analytics = analytics;
-      navigatorObserver = FirebaseAnalyticsObserver(analytics: analytics);
+      if (!collectionEnabled) {
+        if (kIsWeb) return;
+        await FirebaseAnalytics.instance.setAnalyticsCollectionEnabled(false);
+        return;
+      }
+      _usage = await wireUsage(
+        isWeb: kIsWeb,
+        analytics: () => _FirebaseUsageAnalytics(FirebaseAnalytics.instance),
+      );
     } on Object catch (error) {
       debugPrint('AllisWell: Analytics unavailable ($error)');
     }
   }
+
+  /// The browser never gets Analytics, not even with Firebase options built in
+  /// (ADR-0075 §6): there [analytics] is not so much as created.
+  @visibleForTesting
+  static Future<UsageStats?> wireUsage({
+    required bool isWeb,
+    required UsageAnalytics Function() analytics,
+    LocalKv? kv,
+  }) async => isWeb ? null : UsageStats.start(analytics(), kv: kv);
 
   static Future<void> _wirePerformance({
     required bool collectionEnabled,
@@ -124,58 +141,27 @@ class AwFirebase {
     }
   }
 
-  /// Turn every collector on or off at once — what the privacy toggle calls.
-  static Future<void> setCollectionEnabled(bool enabled) async {
-    if (!_configured) return;
-    try {
-      await FirebaseAnalytics.instance.setAnalyticsCollectionEnabled(enabled);
-      await FirebaseCrashlytics.instance.setCrashlyticsCollectionEnabled(
-        enabled,
-      );
-      await FirebasePerformance.instance.setPerformanceCollectionEnabled(
-        enabled,
-      );
-    } on Object catch (error) {
-      debugPrint('AllisWell: could not change collection state ($error)');
-    }
-  }
-
-  /// Attach the signed-in user to future reports. Pass null on sign-out.
-  ///
-  /// The id is AllisWell's own ULID — never an e-mail address, and never
-  /// anything a user typed. Crash reports and analytics must not become a place
-  /// personal data leaks into (docs/PRIVACY.md).
-  static Future<void> setUser(String? userId) async {
-    if (!_configured) return;
-    try {
-      await FirebaseAnalytics.instance.setUserId(id: userId);
-      await FirebaseCrashlytics.instance.setUserIdentifier(userId ?? '');
-    } on Object catch (error) {
-      debugPrint('AllisWell: could not set the analytics user ($error)');
-    }
-  }
-
-  /// Log a product event. A no-op when Firebase is absent, so call sites need no
-  /// guard of their own.
-  static Future<void> logEvent(
-    String name, {
-    Map<String, Object>? parameters,
-  }) async {
-    final analytics = _analytics;
-    if (analytics == null) return;
-    try {
-      await analytics.logEvent(name: name, parameters: parameters);
-    } on Object catch (error) {
-      debugPrint('AllisWell: analytics event "$name" dropped ($error)');
-    }
-  }
-
   /// Test seam: forget that bootstrap ran.
   @visibleForTesting
   static void resetForTest() {
     _configured = false;
     _attempted = false;
-    _analytics = null;
-    navigatorObserver = null;
+    _usage = null;
   }
+}
+
+/// The plugin behind [UsageStats]: collection on or off, and an event from the
+/// fixed list. No screen reporting (a route holds ids), no user id or property.
+class _FirebaseUsageAnalytics implements UsageAnalytics {
+  _FirebaseUsageAnalytics(this._analytics);
+
+  final FirebaseAnalytics _analytics;
+
+  @override
+  Future<void> setEnabled(bool enabled) =>
+      _analytics.setAnalyticsCollectionEnabled(enabled);
+
+  @override
+  Future<void> logEvent(String name, Map<String, Object>? parameters) =>
+      _analytics.logEvent(name: name, parameters: parameters);
 }

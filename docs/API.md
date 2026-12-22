@@ -170,6 +170,18 @@ curl -s -G "$ALLISWELL_URL/api/v1/workspaces/$WS/tasks" \
   --data-urlencode 'q=fatura' --data-urlencode 'status=open' --data-urlencode 'limit=20'
 ```
 
+What you finished in a week — `completedFrom` and `completedTo` are both
+inclusive, like `dueFrom` and `dueTo`:
+
+```bash
+curl -s -G "$ALLISWELL_URL/api/v1/workspaces/$WS/tasks" \
+  -H "Authorization: Bearer $ALLISWELL_KEY" \
+  --data-urlencode 'completedFrom=2026-12-14T00:00:00+03:00' \
+  --data-urlencode 'completedTo=2026-12-20T23:59:59.999+03:00'
+```
+
+A cancelled or reopened task has no completion time, so it is not in the answer.
+
 ### Take all your notes out
 
 ```bash
@@ -192,8 +204,25 @@ CURSOR=$(jq -r '.nextCursor' notes-page-1.json)
   --data-urlencode 'limit=200' --data-urlencode "cursor=$CURSOR" > notes-page-2.json
 ```
 
-There is no zip archive in v1: this is JSON, and one note at a time already
-exports as markdown at `/notes/:id/export`.
+### Take all your tasks out
+
+```bash
+curl -s -G "$ALLISWELL_URL/api/v1/workspaces/$WS/export/tasks" \
+  -H "Authorization: Bearer $ALLISWELL_KEY" \
+  --data-urlencode 'limit=200' > tasks-page-1.json
+```
+
+The twin of the notes export: the same paging, the same limits, done and
+archived tasks included (`includeArchived=false` leaves the archive out). Each
+task carries its description, status, priority, project, parent task, tags,
+checklist, its dates, its repeat rule (`repeat`, `null` for a task that does
+not repeat) and its timestamps. `projectId` and `tagIds` are ids; the names are
+at `GET /workspaces/:id/projects` and `/tags`. A deleted project or tag is left
+out.
+
+There is no zip archive in the API: this is JSON, and one note at a time already
+exports as markdown at `/notes/:id/export`. The zip with everything in it is
+built in the app, on the device (Settings › Data).
 
 PDF and Word (`.docx`) exports are made in the app, not here: both are laid out
 on the device from the note's markdown plus its pictures and drawn diagrams,
@@ -352,7 +381,7 @@ client: use the ordinary REST endpoints, which is what the recipes above do.
 
 <!-- BEGIN GENERATED REFERENCE -->
 
-_127 operations across 92 paths, generated from
+_128 operations across 93 paths, generated from
 [`openapi.json`](openapi.json) — which is itself generated from the server's own
 route schemas. Do not edit this section by hand; run `npm run api:docs`._
 
@@ -377,7 +406,7 @@ route schemas. Do not edit this section by hand; run `npm run api:docs`._
 - **Service** — [`GET /`](#get) · [`GET /api/v1/push/public-key`](#get-api-v1-push-public-key)
 - **Sync** — [`GET /api/v1/sync/pull`](#get-api-v1-sync-pull) · [`POST /api/v1/sync/push`](#post-api-v1-sync-push)
 - **Tags** — [`GET /api/v1/tags/{tagId}`](#get-api-v1-tags-tagid) · [`PATCH /api/v1/tags/{tagId}`](#patch-api-v1-tags-tagid) · [`DELETE /api/v1/tags/{tagId}`](#delete-api-v1-tags-tagid) · [`GET /api/v1/workspaces/{workspaceId}/tags`](#get-api-v1-workspaces-workspaceid-tags) · [`POST /api/v1/workspaces/{workspaceId}/tags`](#post-api-v1-workspaces-workspaceid-tags)
-- **Tasks** — [`GET /api/v1/tasks/{taskId}`](#get-api-v1-tasks-taskid) · [`PATCH /api/v1/tasks/{taskId}`](#patch-api-v1-tasks-taskid) · [`DELETE /api/v1/tasks/{taskId}`](#delete-api-v1-tasks-taskid) · [`POST /api/v1/tasks/{taskId}/checklist`](#post-api-v1-tasks-taskid-checklist) · [`PATCH /api/v1/tasks/{taskId}/checklist/{itemId}`](#patch-api-v1-tasks-taskid-checklist-itemid) · [`DELETE /api/v1/tasks/{taskId}/checklist/{itemId}`](#delete-api-v1-tasks-taskid-checklist-itemid) · [`POST /api/v1/tasks/{taskId}/complete`](#post-api-v1-tasks-taskid-complete) · [`POST /api/v1/tasks/{taskId}/notes`](#post-api-v1-tasks-taskid-notes) · [`POST /api/v1/tasks/{taskId}/reopen`](#post-api-v1-tasks-taskid-reopen) · [`POST /api/v1/tasks/{taskId}/snooze`](#post-api-v1-tasks-taskid-snooze) · [`PUT /api/v1/tasks/{taskId}/tags`](#put-api-v1-tasks-taskid-tags) · [`POST /api/v1/workspaces/{workspaceId}/import/tasks`](#post-api-v1-workspaces-workspaceid-import-tasks) · [`GET /api/v1/workspaces/{workspaceId}/tasks`](#get-api-v1-workspaces-workspaceid-tasks) · [`POST /api/v1/workspaces/{workspaceId}/tasks`](#post-api-v1-workspaces-workspaceid-tasks)
+- **Tasks** — [`GET /api/v1/tasks/{taskId}`](#get-api-v1-tasks-taskid) · [`PATCH /api/v1/tasks/{taskId}`](#patch-api-v1-tasks-taskid) · [`DELETE /api/v1/tasks/{taskId}`](#delete-api-v1-tasks-taskid) · [`POST /api/v1/tasks/{taskId}/checklist`](#post-api-v1-tasks-taskid-checklist) · [`PATCH /api/v1/tasks/{taskId}/checklist/{itemId}`](#patch-api-v1-tasks-taskid-checklist-itemid) · [`DELETE /api/v1/tasks/{taskId}/checklist/{itemId}`](#delete-api-v1-tasks-taskid-checklist-itemid) · [`POST /api/v1/tasks/{taskId}/complete`](#post-api-v1-tasks-taskid-complete) · [`POST /api/v1/tasks/{taskId}/notes`](#post-api-v1-tasks-taskid-notes) · [`POST /api/v1/tasks/{taskId}/reopen`](#post-api-v1-tasks-taskid-reopen) · [`POST /api/v1/tasks/{taskId}/snooze`](#post-api-v1-tasks-taskid-snooze) · [`PUT /api/v1/tasks/{taskId}/tags`](#put-api-v1-tasks-taskid-tags) · [`GET /api/v1/workspaces/{workspaceId}/export/tasks`](#get-api-v1-workspaces-workspaceid-export-tasks) · [`POST /api/v1/workspaces/{workspaceId}/import/tasks`](#post-api-v1-workspaces-workspaceid-import-tasks) · [`GET /api/v1/workspaces/{workspaceId}/tasks`](#get-api-v1-workspaces-workspaceid-tasks) · [`POST /api/v1/workspaces/{workspaceId}/tasks`](#post-api-v1-workspaces-workspaceid-tasks)
 - **Widget** — [`POST /api/v1/widget-tokens`](#post-api-v1-widget-tokens) · [`GET /api/v1/widget/snapshot`](#get-api-v1-widget-snapshot)
 
 ### AI
@@ -6195,6 +6224,50 @@ curl -X PUT 'https://api.alliswell.space/api/v1/tasks/:taskId/tags' \
 ```
 
 
+#### <a name="get-api-v1-workspaces-workspaceid-export-tasks"></a>`GET /api/v1/workspaces/{workspaceId}/export/tasks`
+
+**Auth:** Personal API key **or** session JWT.
+
+**Path parameters**
+
+| Name | Type | Notes |
+| --- | --- | --- |
+| `workspaceId` | ULID | 26-character identifier |
+
+**Query parameters**
+
+| Name | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `limit` | integer | no | 1–200, default `100` |
+| `cursor` | ULID | no | 26-character identifier |
+| `includeArchived` | boolean | no | default `true` |
+
+**Request**
+
+```bash
+curl -X GET 'https://api.alliswell.space/api/v1/workspaces/:workspaceId/export/tasks' \
+  -H "Authorization: Bearer $ALLISWELL_KEY"
+```
+
+**Responses**
+
+| Status | Meaning |
+| --- | --- |
+| `200` | Success. |
+| `403` | Authenticated, but not allowed here — wrong workspace, missing role, or an API key on a JWT-only route. |
+
+**Example response** (`200`)
+
+```json
+{
+  "tasks": [
+    {}
+  ],
+  "nextCursor": "string"
+}
+```
+
+
 #### <a name="post-api-v1-workspaces-workspaceid-import-tasks"></a>`POST /api/v1/workspaces/{workspaceId}/import/tasks`
 
 **Auth:** Personal API key **or** session JWT.
@@ -6266,6 +6339,8 @@ curl -X POST 'https://api.alliswell.space/api/v1/workspaces/:workspaceId/import/
 | `tagId` | ULID | no | 26-character identifier |
 | `dueFrom` | string (date-time) | no | — |
 | `dueTo` | string (date-time) | no | — |
+| `completedFrom` | string (date-time) | no | — |
+| `completedTo` | string (date-time) | no | — |
 | `urgent` | boolean | no | — |
 | `q` | string | no | length 1–200 |
 | `limit` | integer | no | 1–200, default `50` |

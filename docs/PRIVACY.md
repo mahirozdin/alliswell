@@ -2,7 +2,7 @@
 
 **Languages:** **English** · [Türkçe](PRIVACY.tr.md)
 
-**Last updated: 2026-10-17**
+**Last updated: 2026-12-22**
 
 This policy explains what AllisWell collects, why, and what you can do about it.
 It applies to the AllisWell apps and to the hosted service at
@@ -182,30 +182,51 @@ your operator what they have configured.
 
 No one, other than the infrastructure we need to run the service. Specifically:
 
-- **We use Firebase for crash reporting, analytics and performance**, and
-  nothing else. Google is the processor. What goes to it:
-  - **Crashlytics** — stack traces, OS and device model, app version.
-  - **Analytics (Google Analytics for Firebase)** — screen names, app version,
-    coarse device model, country-level region, and a handful of events like
-    "a task was created". Not what the task said.
-  - **Performance** — how long requests and screens take.
+- **The official iOS, Android and macOS apps use Firebase**, and Google is the
+  processor. What goes to it:
+  - **Usage statistics (Google Analytics for Firebase)** — four events and no
+    others, each with at most one word from a fixed list: which of the empty Home's
+    choices you tapped (task, alarm or note); which of the three was the first
+    thing you made by hand on the device, once per account; whether notifications
+    are allowed, after the app asked; and that a day's plan was finished, once a
+    day. Google's kit adds, on its own: first opening, sessions and updates of the
+    app, app version, device model, system version, language, the country your
+    connection comes from, a random id for the installation and, on Android, the
+    device's advertising id unless you have deleted it in Android's settings. Which
+    screens you open is not reported, neither by us nor by the kit.
+  - **Crash reports (Crashlytics)** — the error and its stack trace, system and
+    device model, app version, a random id for the installation.
+  - **Performance** — how long the app takes to start and to draw, and the
+    address, duration and size of network requests it can see, never their
+    contents.
+  - **Push delivery (Cloud Messaging)** — a push token for the device; what a push
+    carries is described under "Reminders and notifications".
+  - **Sign-in with Google or Apple (Firebase Authentication)** — if you use one of
+    them, the app also registers that sign-in there, with the e-mail address and
+    name the provider passes on. It is not needed for your AllisWell account and
+    is not removed with it automatically: write to **info@bubiapps.com** and we
+    delete it.
 
-  Each of these is tagged with your AllisWell **account id** so a crash can be
-  matched to a report you send us. That id is a random string. It is never your
-  e-mail address, and **the content you write — task titles, note bodies, file
-  names — is never attached to any of it.**
+  Usage statistics, crash and performance reports never carry your AllisWell
+  account id, and **we never attach what you write — task titles, note bodies,
+  file names — to any of them.**
 
+- **You can switch usage statistics off**: Settings → About → Usage statistics. It
+  stops everything listed under usage statistics at once, our four events and what
+  Google's kit collects on its own, and it stays off on that device until you switch
+  it on again. It does not cover crash reports, performance, push delivery or sign-in.
 - **There is no advertising, attribution or fingerprinting SDK**, in the app or
   in the API. We do not sell or rent your data, and we do not share it for
   advertising.
-- **Self-hosted builds have none of this.** The Firebase configuration is not in
-  the public source; a build made from the repository has no analytics and no
-  crash reporting at all (docs/FIREBASE.md).
+- **The web app and self-hosted builds have none of this.** The Firebase
+  configuration is not in the public source; a build made from the repository has
+  no analytics and no crash reporting at all (docs/FIREBASE.md). The official apps
+  from the stores have it whichever server they are connected to.
 - We do not build profiles about you and we do not make automated decisions that
   have legal or similarly significant effects on you.
 
 The processors we rely on are our server and database hosting, Cloudflare R2 for
-the files you upload, **Google (Firebase)** for the crash and usage reporting
+the files you upload, **Google (Firebase)** for what is listed
 above, and — only if you connect them — Google, Apple (iCloud) or the CalDAV server you
 name for calendar sync and the **AI
 provider you choose** (Anthropic, OpenAI, Google Gemini,

@@ -248,6 +248,152 @@ describe('export: notes', () => {
   });
 });
 
+describe('export: tasks (OPH-506)', () => {
+  const exportTasks = (qs = '', headers = owner.headers) =>
+    app.inject({ method: 'GET', url: `${url('export/tasks')}${qs}`, headers });
+
+  it('an empty workspace exports an empty page', async () => {
+    const res = await exportTasks();
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ tasks: [], nextCursor: null });
+  });
+
+  it('exports the whole task — checklist in order, tags, dates, how it repeats', async () => {
+    const project = (await post('projects', { name: 'Ev' })).json();
+    const tag = (await post('tags', { name: 'fatura' })).json();
+    const parent = (await post('tasks', { title: 'Taşınma' })).json();
+    const task = (
+      await post('tasks', {
+        title: 'Işık faturasını öde',
+        description: 'satır 1\nsatır 2, "tırnaklı"',
+        priority: 'high',
+        projectId: project.id,
+        parentTaskId: parent.id,
+        tagIds: [tag.id],
+        dueAt: '2026-12-22T17:00:00+03:00',
+        estimatedMinutes: 15,
+        isUrgent: true,
+      })
+    ).json();
+    const addItem = (title, sortOrder) =>
+      app.inject({
+        method: 'POST',
+        url: `/api/v1/tasks/${task.id}/checklist`,
+        headers: owner.headers,
+        payload: { title, sortOrder },
+      });
+    await addItem('ikinci', 2);
+    await addItem('birinci', 1);
+    const dropped = (await addItem('silinen', 3)).json();
+    await app.inject({
+      method: 'DELETE',
+      url: `/api/v1/tasks/${task.id}/checklist/${dropped.id}`,
+      headers: owner.headers,
+    });
+    const rule = { freq: 'daily', interval: 90, basis: 'completion' };
+    const series = await post('task-series', {
+      rule,
+      template: { title: 'Işık faturasını öde' },
+      anchorAt: '2026-12-22T17:00:00+03:00',
+      fromTaskId: task.id,
+    });
+    expect(series.statusCode).toBe(201);
+
+    const res = await exportTasks();
+    expect(res.statusCode).toBe(200);
+    const exported = res.json().tasks.find((t) => t.id === task.id);
+    expect(exported).toMatchObject({
+      title: 'Işık faturasını öde',
+      description: 'satır 1\nsatır 2, "tırnaklı"',
+      status: 'open',
+      priority: 'high',
+      projectId: project.id,
+      parentTaskId: parent.id,
+      tagIds: [tag.id],
+      checklist: [
+        { title: 'birinci', isDone: false },
+        { title: 'ikinci', isDone: false },
+      ],
+      dueAt: '2026-12-22T14:00:00.000Z',
+      estimatedMinutes: 15,
+      isUrgent: true,
+      completedAt: null,
+    });
+    expect(exported.repeat).toMatchObject(rule);
+    // A plain task: nothing invented for what it does not have.
+    expect(res.json().tasks.find((t) => t.id === parent.id)).toMatchObject({
+      description: null,
+      dueAt: null,
+      tagIds: [],
+      checklist: [],
+      repeat: null,
+    });
+  });
+
+  it('paginates; done and archived tasks are part of "everything", deleted ones are not', async () => {
+    await post('tasks', { title: 'Açık' });
+    await post('tasks', { title: 'Bitmiş', status: 'completed' });
+    await post('tasks', { title: 'Arşivde', status: 'archived' });
+    const gone = (await post('tasks', { title: 'Silinmiş' })).json();
+    await app.inject({
+      method: 'DELETE',
+      url: `/api/v1/tasks/${gone.id}`,
+      headers: owner.headers,
+    });
+
+    const page = (await exportTasks('?limit=2')).json();
+    expect(page.tasks).toHaveLength(2);
+    expect(page.nextCursor).not.toBeNull();
+    const rest = (await exportTasks(`?limit=2&cursor=${page.nextCursor}`)).json();
+    expect(rest.nextCursor).toBeNull();
+    const all = [...page.tasks, ...rest.tasks];
+    expect(all.map((t) => t.title).sort()).toEqual(['Arşivde', 'Açık', 'Bitmiş'].sort());
+    expect(all.find((t) => t.title === 'Bitmiş').completedAt).not.toBeNull();
+
+    const tidy = (await exportTasks('?includeArchived=false')).json();
+    expect(tidy.tasks.map((t) => t.title)).not.toContain('Arşivde');
+    expect(tidy.tasks).toHaveLength(2);
+
+    expect((await exportTasks('?limit=201')).statusCode).toBe(400);
+  });
+
+  it('a deleted project or tag leaves no id behind that nothing can resolve', async () => {
+    const project = (await post('projects', { name: 'Silinecek' })).json();
+    const kept = (await post('tags', { name: 'kalan' })).json();
+    const dropped = (await post('tags', { name: 'giden' })).json();
+    await post('tasks', { title: 'Öksüz', projectId: project.id, tagIds: [kept.id, dropped.id] });
+    for (const path of [`projects/${project.id}`, `tags/${dropped.id}`]) {
+      const res = await app.inject({
+        method: 'DELETE',
+        url: `/api/v1/${path}`,
+        headers: owner.headers,
+      });
+      expect(res.statusCode).toBe(204);
+    }
+
+    const [task] = (await exportTasks()).json().tasks;
+    expect(task).toMatchObject({ title: 'Öksüz', projectId: null, tagIds: [kept.id] });
+  });
+
+  it('another workspace’s member gets nothing but a 403, no session gets a 401', async () => {
+    const outsider = await registerUser(app, { email: 'tasks-outsider@example.com' });
+    expect((await exportTasks('', outsider.headers)).statusCode).toBe(403);
+    expect((await exportTasks('', {})).statusCode).toBe(401);
+  });
+
+  it('feeds straight back into import/tasks', async () => {
+    await post('import/tasks', {
+      tasks: [{ title: 'Bir', priority: 'low', dueAt: '2026-12-22T14:00:00.000Z' }],
+    });
+    const [task] = (await exportTasks()).json().tasks;
+    const again = await post('import/tasks', {
+      tasks: [{ title: task.title, priority: task.priority, dueAt: task.dueAt }],
+    });
+    expect(again.json().errors).toEqual([]);
+    expect((await exportTasks()).json().tasks).toHaveLength(2);
+  });
+});
+
 describe('the round trip (issue #3’s acceptance test)', () => {
   it('export → import reproduces the notes in a fresh shape', async () => {
     await post('import/notes', {

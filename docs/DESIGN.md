@@ -637,6 +637,9 @@ its text.
   `webPushUnconfigured`: an admin-facing sentence, no button. Red stays for
   overdue and destructive actions; the Settings status row uses the warning
   icon too.
+  **OPH-500 — "not asked yet" is not a problem.** Until the first alarm opens the
+  permission prompt (NOTIFICATIONS §2g) there is no strip, and the Settings row is
+  neutral: a plain alarm icon, no amber, one sentence, and a tap that asks now.
 - **A5 — Silencing is a state, not a disappearance (round 9, OPH-178).** An
   alarm the user muted indefinitely ("Süresiz ertele") must keep saying so: the
   task row carries a `notifications_off` chip with a one-tap "Geri aç", the
@@ -758,7 +761,8 @@ _(Added 2026-07-27. Round 9 #2 — the OPH-103 philosophy taken to its end:
   Below the rail (< 800 px): ⚡ (only while the Quick Access bubble is off), **"View ⌄"**
   (`HomeViewMenuButton`: the current view's glyph + ⌄, tooltip "View", ≥ 48 × 48) and Settings.
   The menu holds List/Board (checked), the calendar's show/hide and the §34 order with "Reverse";
-  on the board, "Edit view" (columns) instead of calendar and order. No magnifier in the bar: the
+  on the board, "Edit view" (columns) instead of calendar and order; on both, "Completed"
+  (§20 C4, OPH-505). No magnifier in the bar: the
   orb beside the tab bar is the one search glyph (ADR-0055). Home's local filter (§12) is a body
   field, `filter_list` glyph and clear (×), the first sliver of `home-scroll`; the list rests one
   field-height down (a short list is padded so it still can), a pull reveals it, and the same pull
@@ -1010,10 +1014,26 @@ bir yerden görmek gibi bişey olabilmeli".)_
   the data is already there, and an archive that needs the network is an archive
   you cannot trust. Its scope is stated above the data (v1: `completed` only),
   the way the alarm log states its own.
+  _Rev. 2026-12-22 (OPH-505): Home's "View ⌄" opens it too (§16 H5), and so does C6.
+  It starts with "This week N · last week M", counted by completion time over the whole
+  replica, not over the loaded pages: local Monday-first weeks, as the calendar draws
+  them; cancelled and reopened tasks are not in it. Two counts, never a percentage,
+  arrow, chart or target._
 - **C5 — The widget agrees with the app.** The same day-long persistence and the
   same muted row apply to the home-screen widget (§8 W6/W9). A task the app shows
   as done today and the widget shows as gone is the contradiction §17 D3 already
   rules out for dates.
+- **C6 — Today says when its plan is done (OPH-504, Epic 39).** Once no open task
+  is overdue or on today, and at least one was completed today, Today ends with one
+  quiet line on the page: a check, "Today's plan is done · N tasks", both in
+  `onSurfaceVariant`, and a "Completed" link to C4 (≥ 44 pt; it moves under the
+  sentence when large text needs the width). N is what was completed on this local
+  day, late tasks included although C1 already took their rows off the list; a
+  cancelled or reopened task is not counted. The line folds with its section, sits in
+  the selected day's group when that day is today, and Today's header is there to
+  carry it even without a row. Never under a tag filter or in a search, and not on an
+  empty Home, whose own state says "all caught up". A plain statement: no modal,
+  sound, animation, streak, score or comparison.
 
 ## 21. Screen transitions (round 10 — OPH-194)
 
@@ -1404,7 +1424,9 @@ at capture time, not at 02:00 when nothing rang.)_
   it stays derived; the moment the user hand-picks or clears the reminder it is
   theirs, and no due-date edit ever overwrites it again (§17 D5's "editing must
   not change what the user didn't touch", applied to derivation). Clearing the
-  due date takes a still-derived reminder with it.
+  due date takes a still-derived reminder with it. _(Amended by OPH-501: in the
+  create sheet a deadline an hour or less away derives no reminder; it would
+  already have passed.)_
 - **C3 — Home quick add asks for the deadline, once, skippably.** Submitting the
   Home quick-add bar opens the one shared date+time picker (§17 D5) prefilled
   with the selected calendar day. Backing out is the skip path: the task still
@@ -1703,12 +1725,13 @@ and split into sub-pages, "Entegrasyonlar" being the named example.
 | # | Rule | Why |
 | --- | --- | --- |
 | S1 | **The root Settings screen is an index, not a form.** It shows the account header, then one row per group — icon + title + a subtitle naming what lives inside ("Google Takvim, Apple Takvim, Yapay zeka") — then the sign-out card and the About row. Nothing else stays on the root. | An index the eye can scan in one pass; the subtitle is the map, so nobody has to open a group to learn what it holds. |
-| S2 | **Seven groups, fixed:** Hesap (account header target, server URL, account deletion) · Genel (language, date format, default task time, **editor formatting** — round 19 —, quick-access bubble, app tour; **a Widget card — density and "Private widget" — OPH-337, only on platforms that have widgets**, a card of Genel rather than an eighth group) · Bildirimler & Alarmlar (notification privacy, alarm permission status, **test alarm** — round 19 —, reminder system, alarm log) · Entegrasyonlar (Google Calendar, Apple Calendar, AI — whose screen keeps the MCP connector card) · **Geliştirici (API erişimi, API dokümantasyonu — round 20)** · Veri (**import from Todoist/TickTick — the first row, OPH-371, §37** —, completed tasks, share log; export lands here when it ships) · Hakkında (version + licences, the existing About dialog). | Grouping is by what the user is trying to do, not by which subsystem implements it. Every existing row keeps its widget `Key` and i18n string — this is a re-homing, not a rewrite (§22: nothing becomes unreachable). **Amended by OPH-292 (was six groups, with API access inside Entegrasyonlar).** The original placement was right for what the API was in round 18 — one more thing the app could be wired to. It stopped being that when it grew a public reference, a Postman collection and a landing-page entry: an integration is something this app talks TO, and this is a surface other software is written AGAINST. The measured symptom was a report that the feature was missing in production when it had shipped two releases earlier — it was two levels down, behind a word ("Entegrasyonlar") that does not describe it. Putting webhooks or a second MCP surface behind the same door later is now additive rather than another re-home. |
+| S2 | **Seven groups, fixed:** Hesap (account header target, server URL, account deletion) · Genel (language, date format, default task time, **editor formatting** — round 19 —, quick-access bubble, app tour; **a Widget card — density and "Private widget" — OPH-337, only on platforms that have widgets**, a card of Genel rather than an eighth group) · Bildirimler & Alarmlar (notification privacy, alarm permission status, **test alarm** — round 19 —, reminder system, alarm log) · Entegrasyonlar (Google Calendar, Apple Calendar, AI — whose screen keeps the MCP connector card) · **Geliştirici (API erişimi, API dokümantasyonu — round 20)** · Veri (**import from Todoist/TickTick — the first row, OPH-371, §37** —, **export everything — OPH-506, S8** —, completed tasks, share log) · Hakkında (version + licences, the existing About dialog; **its one switch, "Kullanım istatistikleri" — OPH-508, only in a build that has Analytics**). | Grouping is by what the user is trying to do, not by which subsystem implements it. Every existing row keeps its widget `Key` and i18n string — this is a re-homing, not a rewrite (§22: nothing becomes unreachable). **Amended by OPH-292 (was six groups, with API access inside Entegrasyonlar).** The original placement was right for what the API was in round 18 — one more thing the app could be wired to. It stopped being that when it grew a public reference, a Postman collection and a landing-page entry: an integration is something this app talks TO, and this is a surface other software is written AGAINST. The measured symptom was a report that the feature was missing in production when it had shipped two releases earlier — it was two levels down, behind a word ("Entegrasyonlar") that does not describe it. Putting webhooks or a second MCP surface behind the same door later is now additive rather than another re-home. |
 | S3 | **Sub-pages are real routes** (`/settings/account`, `/settings/general`, `/settings/notifications`, `/settings/integrations`, `/settings/data`), pushed with `context.push` like the five settings routes that already exist; existing deep routes (`/settings/reminders`, `/settings/alarm-log`, `/settings/share-log`, `/settings/completed`, `/settings/ai`) stay valid and are linked from their new group pages. | Deep links, widget tests and muscle memory survive. A settings URL that worked yesterday works tomorrow. |
 | S4 | **Sign out stays on the root**, error-coloured, below the groups. | The one action people arrive stressed for does not get buried a level down. |
 | S5 | **No invented rows.** There is no theme switch today (`themeMode` is hardcoded to system — measured); regrouping must not smuggle new settings in. A group with one row is still a group. | This task's scope is architecture, not features; anything new gets its own task and its own row *inside* the structure. |
 | S6 | Group rows and sub-pages use the same 720 px constrained card layout as today, chevroned rows, `AwSpace` paddings, both themes checked. | Rule 11. |
 | S7 | **A team's rows are doors for the people who run it (EE-290).** Somebody on their own sees exactly S2's seven groups and nothing of a team's: a team-administration row (services, SLA, AI keys, identity, mail, webhooks, audit, public links) is drawn only for that team's owner or admin, on the team's own address; a member row only where the person's workspace has a team roster; the requests section only in a team's window. A group subtitle names only what its page holds. **Amended by EE-294:** Approvals was never administration — it is work somebody is asked to do, and the person asked is often not an admin (a requester's manager). It left Settings for the navigation (§23 Q10), drawn for whoever the server says has approval authority; `/settings/team/approvals` still lands on it (S3). | A door is drawn on a positive answer, never on a default. `canProvider`'s "nobody is asking, so yes" is right for a button inside a team screen and was wrong on the root: on a licensed server it gave a personal account nine rows onto screens that could only answer 404, and the Notifications subtitle promised everyone a team's notification centre. |
+| S8 | **Export everything (OPH-506, ADR-0076)** is a page, not an action on the row: what the zip holds, below a divider what it does not (attached files and pictures), one filled button. While it works the button carries the spinner and "Verilerin toplanıyor…"; leaving the page drops the result. The finished file gets §27 E3's sheet, with a sentence above the actions when the server did not answer or a workspace has not reached the device. | A backup somebody trusts must say what is missing before they need it. Nothing blocks the app, unlike §27 E2: a large account takes longer than one note. |
 
 ## 33. Picking a color, remembering five (round 18 — OPH-259)
 
@@ -1978,7 +2001,7 @@ U-11 (research `ux-core-screens.md` Q8); U-08's desktop dialog. `tasks/ui/task_c
 | N7 | Scope: the create sheet only. The task detail's Durum / Öncelik / Proje dropdowns are the next step, on the same choice sheet. | One surface per turn. |
 | K1 | `test/features/tasks/create_sheet_header_test.dart` (7 widget tests); `create_sheet_input_style_test.dart` (N5–N6, phone and desktop at 1× and 2×, the choice sheet). | Kabul of OPH-403. |
 
-## 50. First run: the four-step tour and the empty Home (OPH-404)
+## 50. First run: the four-step tour and the empty Home (OPH-404, OPH-501)
 
 U-33, U-28; copy A-12. Research `ux-core-screens.md` §4.1. `onboarding/tour.dart`, `home/home_screen.dart`.
 
@@ -1986,9 +2009,9 @@ U-33, U-28; copy A-12. Research `ux-core-screens.md` §4.1. `onboarding/tour.dar
 | --- | --- | --- |
 | F1 | **Four steps, each something to do:** Hızlı yaz (the syntax, with an example the offline parser reads — "yarın 15:00 diş hekimi #sağlık") · Sesle ekle · Acil alarm · Her yerde ara. Sesle ekle only where the microphone is drawn (`aiStatus.enabled`); a team's window puts Talepler in its place. No tab-by-tab steps, no welcome or farewell card. | Seven steps toured Notes and Files and never said how to add a task (U-33). |
 | F2 | **Each step spotlights its own control** through a `TourAnchor` (quick-add field, microphone, search orb or rail entry). The alarm step points at the first open task on Home that will ring (urgent, alarm not silenced, due later — `tourAlarmTaskId`) when that row is wholly on screen, and otherwise at the quick-add field, where a time is typed; a target not on screen with no stand-in is a centred card. The search step's body names the search button on iOS and Android and teaches Ctrl+K / ⌘K only on a desktop (`tour.searchBodyTouch`). The card goes below an anchor in the top half, above one in the bottom half, right of a rail item; it is placed in the overlay's own box. "Atla" sits in the card left of "İleri", so "İleri" never moves; the last step has only "Bitti". | The spotlight used to point at unlabelled tab icons, and Skip sat on the settings gear; the alarm step was a card over the calendar and the search step told a phone about Ctrl+K (polish 4 T-03). |
-| F3 | **Two empty Homes:** no task of any status in scope (`hasAnyTaskProvider`) → "Henüz görev yok" / "Yukarıdaki kutuya yazarak ilk görevini ekle." + a filled "İlk görevini ekle" (focuses the quick-add field; only with `tasks.create`) + a text button "Todoist ya da TickTick'ten taşı" (→ `/settings/import`, §37). Otherwise "Bugünlük bu kadar" / "Açık görevin kalmadı." with a check circle. Unknown reads as done. Neither shows before the first pull of every workspace in scope has landed (`firstPullPendingProvider`): still placeholder rows announced "Görevlerin getiriliyor…" instead, at most `kFirstPullWait` (10 s), then the empty replica is trusted. | "Her şey tamam" and a beach umbrella were said to somebody who had never added a task (U-28); "Henüz görev yok" flashed for 2 s at a 41-task account on a cold sync (polish 2 R-06). |
+| F3 | **Two empty Homes:** no task of any status in scope (`hasAnyTaskProvider`) → "Henüz görev yok" / "İlk ne ekleyelim? Birini seç ya da yukarıdaki kutuya yaz." + **three equal tonal tiles** (ADR-0074), each opening a real creation and saving nothing: **Görev** fills the quick-add field with "yarın 15:00 diş hekimi #sağlık" and focuses it (typed text stays), **Alarm** opens the new-task form with the urgent alarm on and the time two minutes ahead, **Not** opens an empty note. Side by side, icon over word, radius `m`; above 1.3× text full-width rows. Görev needs `tasks.create`, Alarm also `alarms.create_urgent`, Not `notes.create`; with none, "Yukarıdaki kutuya yazarak ilk görevini ekle." and no tile. No skip button, the choice is not stored. Then a text button "Todoist ya da TickTick'ten taşı" (→ `/settings/import`, §37). Otherwise "Bugünlük bu kadar" / "Açık görevin kalmadı." with a check circle. Unknown reads as done. Neither shows before the first pull of every workspace in scope has landed (`firstPullPendingProvider`): still placeholder rows announced "Görevlerin getiriliyor…" instead, at most `kFirstPullWait` (10 s), then the empty replica is trusted. | "Her şey tamam" and a beach umbrella were said to somebody who had never added a task (U-28); "Henüz görev yok" flashed for 2 s at a 41-task account on a cold sync (polish 2 R-06). One button into an empty field left the first task to be invented and never mentioned alarms or notes (OPH-501). |
 | F4 | **The tour waits for what it points at and follows it** (R-01): auto-start waits (≤ 3 s) for Home's field to be laid out; the spotlight is re-measured after every frame, so a banner that arrives above the field moves the spotlight with it; an anchor leaves the registry when it is deactivated. Until the first "İleri" the script follows late answers (AI status, the service desk), so a cold start does not lose the voice or Talepler step. | First run: a red "inactive element" screen on 2/2 devices, step 1 framed the alarm banner, and the step count depended on which answer came first. |
-| K1 | `test/features/onboarding/tour_test.dart`, `test/features/home/home_empty_test.dart`. | Kabul of OPH-404. |
+| K1 | `test/features/onboarding/tour_test.dart`, `test/features/home/home_empty_test.dart`. | Kabul of OPH-404, OPH-501. |
 
 ## 51. The desktop: rail everywhere, the detail pane, keys (OPH-405)
 

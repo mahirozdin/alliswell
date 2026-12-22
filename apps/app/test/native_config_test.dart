@@ -29,6 +29,12 @@ String _code(String source) => source
     })
     .join('\n');
 
+/// A manifest or plist without its comments: a line inside one configures
+/// nothing.
+String _xml(String path) => File(
+  path,
+).readAsStringSync().replaceAll(RegExp(r'<!--.*?-->', dotAll: true), '');
+
 void main() {
   // OPH-242 / ADR-0029. The extension's own source used to CLAIM it was guarded
   // here; it was not — this file only ever read plists. These are the rules
@@ -258,6 +264,43 @@ void main() {
       expect(manifest, contains('text/markdown'));
     });
   });
+
+  // OPH-508: PRIVACY.md says which screens are opened is never reported. Our
+  // code reports none, but the native SDK sends screen_view by itself unless
+  // the app's own configuration tells it not to.
+  group('Analytics does not report screens by itself', () {
+    test('Android', () {
+      final application = RegExp(
+        r'<application\b.*</application>',
+        dotAll: true,
+      ).firstMatch(_xml('android/app/src/main/AndroidManifest.xml'))!.group(0)!;
+      expect(
+        application,
+        matches(
+          RegExp(
+            r'<meta-data\s+android:name='
+            r'"google_analytics_automatic_screen_reporting_enabled"\s+'
+            r'android:value="false"\s*/>',
+          ),
+        ),
+      );
+    });
+
+    for (final platform in ['ios', 'macos']) {
+      test(platform, () {
+        expect(
+          _xml('$platform/Runner/Info.plist'),
+          // A boolean: the SDK does not read <string>NO</string> as one.
+          matches(
+            RegExp(
+              r'<key>FirebaseAutomaticScreenReportingEnabled</key>\s*<false/>',
+            ),
+          ),
+        );
+      });
+    }
+  });
+
   // OPH-370 / ADR-0051 — the Windows and Linux downloads carry these shells;
   // `flutter create` would put Flutter's defaults back without a sound.
   group('desktop runners', () {

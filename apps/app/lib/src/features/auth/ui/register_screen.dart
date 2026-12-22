@@ -7,6 +7,7 @@ import '../../../widgets/status_views.dart';
 import '../providers.dart';
 import 'auth_messages.dart';
 import 'auth_scaffold.dart';
+import 'social_sign_in_buttons.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
@@ -21,6 +22,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   bool _submitting = false;
+  bool _socialBusy = false;
   bool _showPassword = false;
   String? _error;
 
@@ -33,6 +35,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   }
 
   Future<void> _submit() async {
+    // The keyboard's "done" gets here whatever the button says.
+    if (_submitting || _socialBusy) return;
     if (!_formKey.currentState!.validate()) return;
     setState(() {
       _submitting = true;
@@ -48,7 +52,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           );
       // Success: the router redirect leaves this screen.
     } on Object catch (e) {
-      setState(() => _error = friendlyAuthMessage(e));
+      if (mounted) setState(() => _error = friendlyAuthMessage(e));
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -128,7 +132,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         ],
         const SizedBox(height: 16),
         FilledButton(
-          onPressed: _submitting ? null : _submit,
+          onPressed: _submitting || _socialBusy ? null : _submit,
           child: _submitting
               ? const SizedBox(
                   width: 20,
@@ -141,6 +145,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         TextButton(
           onPressed: _submitting ? null : () => context.go('/login'),
           child: Text('auth.toLogin'.tr()),
+        ),
+        const SizedBox(height: 12),
+        SocialSignInButtons(
+          enabled: !_submitting,
+          onBusy: (busy) => setState(() => _socialBusy = busy),
         ),
       ],
     );

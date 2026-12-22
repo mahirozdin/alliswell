@@ -46,6 +46,56 @@ describe.runIf(enabled)('integration: task CRUD, filters, subtree delete', () =>
       payload,
     });
 
+  it('completedFrom/completedTo hit DATETIME(3) to the millisecond, one workspace only (OPH-505)', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/register',
+      payload: { email: `${emailPrefix}-stranger@example.com`, password: 'integration-pw-6' },
+    });
+    const stranger = {
+      workspace: res.json().workspace,
+      headers: { authorization: `Bearer ${res.json().tokens.accessToken}` },
+    };
+    const done = async (who, title, completedAt) => {
+      const { id } = (
+        await app.inject({
+          method: 'POST',
+          url: `/api/v1/workspaces/${who.workspace.id}/tasks`,
+          headers: who.headers,
+          payload: { title, status: 'completed' },
+        })
+      ).json();
+      await app
+        .db('tasks')
+        .where({ id })
+        .update({ completed_at: new Date(completedAt) });
+    };
+    await done(owner, 'one-ms-early', '2026-12-13T20:59:59.999Z');
+    await done(owner, 'first-moment', '2026-12-13T21:00:00.000Z');
+    await done(owner, 'last-moment', '2026-12-20T20:59:59.999Z');
+    await done(owner, 'next-week', '2026-12-20T21:00:00.000Z');
+    await done(stranger, 'not-yours', '2026-12-16T09:00:00.000Z');
+    await createTask({ title: 'still open' });
+
+    const week = await app.inject({
+      method: 'GET',
+      url:
+        `/api/v1/workspaces/${owner.workspace.id}/tasks` +
+        '?completedFrom=2026-12-14T00:00:00%2B03:00&completedTo=2026-12-20T23:59:59.999%2B03:00',
+      headers: owner.headers,
+    });
+    expect(week.statusCode).toBe(200);
+    expect(week.json().items.map((t) => t.title)).toEqual(['last-moment', 'first-moment']);
+
+    // One bound alone still leaves out what was never completed (NULL).
+    const before = await app.inject({
+      method: 'GET',
+      url: `/api/v1/workspaces/${owner.workspace.id}/tasks?completedTo=2026-12-13T20:59:59.999Z`,
+      headers: owner.headers,
+    });
+    expect(before.json().items.map((t) => t.title)).toEqual(['one-ms-early']);
+  });
+
   it('creates a tagged task with checklist, filters it, then deletes the subtree', async () => {
     const tag = (
       await app.inject({

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/day_boundary.dart';
 import '../../i18n/i18n.dart';
 import '../../theme/tokens.dart';
 import '../../theme/typography.dart';
@@ -49,9 +50,6 @@ class _MonthCalendarState extends State<MonthCalendar> {
   late DateTime _month; // first day of the shown month
   late DateTime _week; // the Monday of the shown week (week mode)
 
-  static DateTime _mondayOf(DateTime day) =>
-      DateTime(day.year, day.month, day.day - (day.weekday - DateTime.monday));
-
   @override
   void initState() {
     super.initState();
@@ -68,7 +66,7 @@ class _MonthCalendarState extends State<MonthCalendar> {
                     widget.initialMonth!.month == now.month)
             ? now
             : _month);
-    _week = _mondayOf(weekBase);
+    _week = awStartOfWeek(weekBase);
   }
 
   @override
@@ -85,8 +83,8 @@ class _MonthCalendarState extends State<MonthCalendar> {
     }
     if (day != null &&
         day != oldWidget.selectedDay &&
-        _mondayOf(day) != _week) {
-      setState(() => _week = _mondayOf(day));
+        awStartOfWeek(day) != _week) {
+      setState(() => _week = awStartOfWeek(day));
     }
     // Swapping modes keeps you where you were: the grid opens on the strip's
     // month, the strip on the grid's selected day or today when it is in it.
@@ -97,7 +95,7 @@ class _MonthCalendarState extends State<MonthCalendar> {
       } else {
         final now = DateTime.now();
         final inMonth = now.year == _month.year && now.month == _month.month;
-        _week = _mondayOf(day ?? (inMonth ? now : _month));
+        _week = awStartOfWeek(day ?? (inMonth ? now : _month));
       }
     }
     // OPH-495: a focus request wins over everything above — it runs last, so
@@ -106,7 +104,7 @@ class _MonthCalendarState extends State<MonthCalendar> {
       final now = DateTime.now();
       setState(() {
         _month = DateTime(now.year, now.month);
-        _week = _mondayOf(now);
+        _week = awStartOfWeek(now);
       });
     }
   }

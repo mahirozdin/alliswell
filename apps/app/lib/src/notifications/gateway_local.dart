@@ -109,7 +109,10 @@ class LocalNotificationsGateway implements NotificationsGateway {
 
   /// Serialises the read-modify-write of [kUrgentPayloadsKey].
   Future<void> _kvTail = Future<void>.value();
-  final _events = StreamController<NotificationEvent>.broadcast();
+
+  /// Synchronous, so "somebody is listening" in [emit] means they got it: a
+  /// rebuilt scheduler can cancel before a microtask would deliver.
+  final _events = StreamController<NotificationEvent>.broadcast(sync: true);
   bool _initialized = false;
 
   /// Responses that arrived before anyone was listening (OPH-214).
@@ -125,7 +128,6 @@ class LocalNotificationsGateway implements NotificationsGateway {
   /// dropping also keeps the router out of it until the app is actually
   /// standing up, which is where a tap-to-open was crashing.
   final _pending = <NotificationEvent>[];
-  bool _delivered = false;
 
   /// Cached critical-alerts grant (iOS/macOS). Refreshed on initialize and
   /// on every permission request; consulted per-schedule.
@@ -133,32 +135,27 @@ class LocalNotificationsGateway implements NotificationsGateway {
 
   @override
   Stream<NotificationEvent> get events {
-    // `onListen` fires on EVERY new subscriber; only the first one gets the
-    // backlog, or a second listener would re-run actions that already ran.
+    // `onListen` fires when the stream goes from no listener to one: the
+    // backlog is handed over once, also after a sign-out or a rebuilt
+    // scheduler left nobody listening for a while (OPH-503).
     _events.onListen = () {
-      if (_delivered) return;
-      _delivered = true;
+      if (_pending.isEmpty) return;
       final queued = [..._pending];
       _pending.clear();
       // Microtask: the subscription is not wired up until this callback
       // returns, so emitting synchronously would still hit nobody.
       scheduleMicrotask(() {
-        for (final event in queued) {
-          if (!_events.isClosed) _events.add(event);
-        }
+        // `emit`, not `add`: that listener may be gone again by now.
+        queued.forEach(emit);
       });
     };
     return _events.stream;
   }
 
-  /// Feeds a response through the real queue-or-send path, for tests that must
-  /// prove a press arriving BEFORE the app is listening still lands (OPH-214).
-  @visibleForTesting
-  void debugEmit(NotificationEvent event) => _emit(event);
-
   /// Every response goes through here, so "queue it or send it" is decided in
   /// exactly one place.
-  void _emit(NotificationEvent event) {
+  @override
+  void emit(NotificationEvent event) {
     if (_events.hasListener) {
       _events.add(event);
     } else {
@@ -259,7 +256,7 @@ class LocalNotificationsGateway implements NotificationsGateway {
         darwin: darwinSettings,
         linuxDefaultActionName: 'notif.action.open'.tr(),
       ),
-      onDidReceiveNotificationResponse: (response) => _emit(
+      onDidReceiveNotificationResponse: (response) => emit(
         NotificationEvent(
           actionId: response.actionId,
           payload: response.payload,
@@ -275,7 +272,7 @@ class LocalNotificationsGateway implements NotificationsGateway {
     final launch = await _plugin.getNotificationAppLaunchDetails();
     final response = launch?.notificationResponse;
     if (launch?.didNotificationLaunchApp == true && response != null) {
-      _emit(
+      emit(
         NotificationEvent(
           actionId: response.actionId,
           payload: response.payload,
@@ -323,6 +320,12 @@ class LocalNotificationsGateway implements NotificationsGateway {
 
   @override
   Future<bool> requestPermissions() async {
+    final granted = await _askOs();
+    await _kv.set(kNotificationsAskedKey, 'true');
+    return granted;
+  }
+
+  Future<bool> _askOs() async {
     final android = _android;
     if (android != null) {
       final notifications = await android.requestNotificationsPermission();
@@ -367,6 +370,7 @@ class LocalNotificationsGateway implements NotificationsGateway {
   @override
   Future<AlarmSupport> alarmSupport() async {
     final pending = await _pendingCount();
+    final notAsked = await _kv.get(kNotificationsAskedKey) == null;
     final android = _android;
     if (android != null) {
       final enabled = await android.areNotificationsEnabled() ?? true;
@@ -376,6 +380,7 @@ class LocalNotificationsGateway implements NotificationsGateway {
         criticalAlertsEnabled: false,
         exactAlarmsEnabled: exact,
         pendingCount: pending,
+        notificationsNotAsked: notAsked,
       );
     }
     try {
@@ -399,6 +404,8 @@ class LocalNotificationsGateway implements NotificationsGateway {
           timeSensitiveEnabled: await _probeTimeSensitive(),
           alarmKitAuthorized: await _probeAlarmKit(),
           pendingCount: pending,
+          notificationsNotAsked: notAsked,
+          alarmKitNotAsked: await _kv.get(kAlarmKitAskedKey) == null,
         );
       }
     } catch (_) {
