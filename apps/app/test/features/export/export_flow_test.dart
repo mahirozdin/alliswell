@@ -282,6 +282,9 @@ void main() {
       }
       expect(titles(ZipDecoder().decodeBytes(file!.bytes), 'Ev'), ['T1']);
       expect(file!.stale, isTrue);
+      // The unanswered request keeps its deadline until the engine goes, and
+      // Flutter 3.44 counts pending timers before it runs the tear-downs.
+      engine.dispose();
     });
 
     test('every workspace gets a folder of its own, the hidden one of a '
