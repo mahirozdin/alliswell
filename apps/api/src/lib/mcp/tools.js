@@ -634,7 +634,7 @@ export const MCP_TOOLS = [
   {
     name: 'list_tasks',
     title: 'List tasks',
-    description: `List tasks with filters. \`today\`/\`overdue\` use the account owner's timezone. \`today\` = due today, or its 'when' day (\`startAt\`) has come and it is not overdue. \`completedFrom\`/\`completedTo\` (ISO-8601 with an offset, both inclusive) = finished in that range. ${DATA_NOTE}`,
+    description: `List tasks with filters. \`today\`/\`overdue\` use the account owner's timezone. \`today\` = due today, or its 'when' day (\`startAt\`) has come and it is not overdue. \`completedFrom\`/\`completedTo\` (ISO-8601 with an offset, both inclusive) = finished in that range; not with \`today\`/\`overdue\`, which hold open tasks only. ${DATA_NOTE}`,
     annotations: { readOnlyHint: true },
     inputSchema: {
       type: 'object',
@@ -669,6 +669,12 @@ export const MCP_TOOLS = [
     async handler(app, auth, args) {
       const limit = args.limit ?? 20;
       const now = new Date();
+      if ((args.today || args.overdue) && (args.completedFrom || args.completedTo)) {
+        throw new McpToolError(
+          'INVALID_ARGUMENTS',
+          'today and overdue list open tasks; leave them out to filter by completedFrom / completedTo',
+        );
+      }
       if (args.today) {
         const bounds = await dayBounds(app, auth.userId, now);
         const rows = await queryToday(app, auth.workspaceId, bounds);

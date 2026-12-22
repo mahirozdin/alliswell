@@ -175,6 +175,18 @@ describe('read tools', () => {
     expect(week.structuredContent.tasks.map((t) => t.title)).toEqual(['Son an', 'İlk an']);
   });
 
+  it.each([
+    [{ today: true, completedFrom: '2026-12-14T00:00:00+03:00' }],
+    [{ today: true, completedTo: '2026-12-20T23:59:59.999+03:00' }],
+    [{ overdue: true, completedFrom: '2026-12-14T00:00:00+03:00' }],
+    [{ overdue: true, completedTo: '2026-12-20T23:59:59.999+03:00' }],
+  ])('list_tasks refuses %j instead of dropping the range (OPH-505)', async (args) => {
+    const result = await callTool(app, access, 'list_tasks', args);
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent.code).toBe('INVALID_ARGUMENTS');
+    expect(result.structuredContent.message).toMatch(/completedFrom.*completedTo/);
+  });
+
   it('get_task carries checklist, tag names and project name', async () => {
     const project = await seed(owner.headers, owner.workspace.id, 'projects', { name: 'Ev' });
     const tag = await seed(owner.headers, owner.workspace.id, 'tags', { name: 'fatura' });
