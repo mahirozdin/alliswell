@@ -504,7 +504,7 @@ or an id, and never a group smaller than five:
 | --- | --- |
 | `<5` | one to four people |
 | `>15` | everyone but one to four people |
-| `*` | withheld, because it would give a `<5` away |
+| `*` | withheld, because it would give a group of one to four away |
 | `—` | not known: the period is not over for everyone in that week, or, for "deletion pending", such accounts are purged by now |
 
 Accounts already purged leave no row, so they are missing from every number.

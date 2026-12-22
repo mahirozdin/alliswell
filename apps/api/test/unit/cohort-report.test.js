@@ -10,13 +10,20 @@ const at = (iso) => Date.parse(iso);
 
 /** A Monday morning. */
 const SIGNUP = at('2001-01-08T09:00:00Z');
-const facts = ({ items = [], core = items, deletionScheduledAt = null, graceDays = 3 } = {}) =>
+const facts = ({
+  items = [],
+  core = items,
+  deletionScheduledAt = null,
+  graceDays = 3,
+  now = 0,
+} = {}) =>
   personFacts({
     signedUpAt: SIGNUP,
     items: items.map((ms) => SIGNUP + ms),
     core: core.map((ms) => SIGNUP + ms),
     deletionScheduledAt: deletionScheduledAt == null ? null : SIGNUP + deletionScheduledAt,
     graceDays,
+    now: SIGNUP + now,
   });
 
 describe('cohort weeks', () => {
@@ -78,6 +85,16 @@ describe('what one person did', () => {
     expect(facts({ deletionScheduledAt: 33 * DAY }).deletionPending).toBe(true);
     expect(facts({ deletionScheduledAt: 33 * DAY + 1 }).deletionPending).toBe(false);
     expect(facts({ deletionScheduledAt: 31 * DAY, graceDays: 0 }).deletionPending).toBe(false);
+  });
+});
+
+describe('a deletion that is due', () => {
+  it('is not pending any more, whether or not the sweep has run yet', () => {
+    // The sweep takes `deletion_scheduled_at <= now` (db/accounts.js).
+    const pending = (now) => facts({ deletionScheduledAt: 5 * DAY, now }).deletionPending;
+    expect(pending(5 * DAY - 1)).toBe(true);
+    expect(pending(5 * DAY)).toBe(false);
+    expect(pending(6 * DAY)).toBe(false);
   });
 });
 
@@ -153,6 +170,18 @@ describe('small groups stay hidden', () => {
     expect(shown(7, { activeWeek1: 5 }).activeWeek1).toBe('>4');
   });
 
+  it('in a cohort of six, five and six look the same', () => {
+    // `>4` could only be five there, which names the one person left over.
+    const five = shown(6, { activeWeek1: 5, activeWeek2: 0, activeWeek4: 2 });
+    expect(five).toEqual({ size: '6', activeWeek1: '*', activeWeek2: '0', activeWeek4: '<5' });
+    expect(shown(6, { activeWeek1: 6, activeWeek2: 0, activeWeek4: 2 })).toEqual(five);
+    expect(disclose(6, { activeWeek1: 5 }).activeWeek1).toEqual({
+      people: null,
+      share: null,
+      shown: '*',
+    });
+  });
+
   it('hides a second cell of a breakdown when only one is small', () => {
     // 20 people, all on a device: 20 - 12 - 5 would say "3 on Android".
     expect(shown(20, { ios: 12, android: 3, web: 5, linux: 0 })).toMatchObject({
@@ -186,29 +215,44 @@ describe('small groups stay hidden', () => {
     expect(shown(40, { activeWeek2: 9, activeWeek4: 9, cameBack: 4 }).activeWeek4).toBe('9 (23%)');
   });
 
-  it.each(['activeWeek1', 'silencedAlarms'])(
-    'no row of %s and two doors fits only one size of a small group',
-    (whole) => {
-      // Whoever did anything came in through a door, so whole <= app + mcp.
-      const pinned = [];
-      for (let size = 5; size <= 16; size += 1) {
-        const possible = new Map();
-        for (let n = 0; n <= size; n += 1)
-          for (let app = 0; app <= size; app += 1)
-            for (let mcp = Math.max(0, n - app); mcp <= size; mcp += 1) {
-              const row = shown(size, { [whole]: n, app, mcp, import: 0 });
-              const key = `${row.size}: ${row[whole]} ${row.app} ${row.mcp}`;
-              if (!possible.has(key)) possible.set(key, { row, app: new Set(), mcp: new Set() });
-              possible.get(key).app.add(app);
-              possible.get(key).mcp.add(mcp);
-            }
-        for (const [key, seen] of possible)
-          for (const door of ['app', 'mcp'])
-            if (seen.row[door] === '<5' && seen[door].size === 1) pinned.push(`${key} (${door})`);
-      }
-      expect(pinned).toEqual([]);
-    },
-  );
+  it('hides a cell whose upper bound meets the lowest `>N` allows', () => {
+    // At most 5 + 5 came through a door and `>9` means at least 10, so exactly
+    // 10, and the 4 left over are named. 9 goes too, or `*` would mean 10.
+    const doors = { app: 5, mcp: 5, import: 0 };
+    expect(shown(14, { activeWeek1: 10, ...doors }).activeWeek1).toBe('*');
+    expect(shown(14, { activeWeek1: 9, ...doors }).activeWeek1).toBe('*');
+    expect(shown(14, { activeWeek1: 8, ...doors }).activeWeek1).toBe('8 (57%)');
+  });
+
+  // Everybody in the first column is in at least one of the other two.
+  it.each([
+    ['activeWeek1', 'app', 'mcp', { import: 0 }],
+    ['silencedAlarms', 'app', 'mcp', { import: 0 }],
+    ['activeWeek4', 'activeWeek2', 'cameBack', {}],
+  ])('no row of %s, %s and %s lets a group of one to four be worked out', (whole, a, b, rest) => {
+    const pinned = [];
+    for (let size = 5; size <= 20; size += 1) {
+      const possible = new Map();
+      for (let n = 0; n <= size; n += 1)
+        for (let inA = 0; inA <= size; inA += 1)
+          for (let inB = Math.max(0, n - inA); inB <= size; inB += 1) {
+            const row = shown(size, { [whole]: n, [a]: inA, [b]: inB, ...rest });
+            const key = `${row.size}: ${row[whole]} ${row[a]} ${row[b]}`;
+            if (!possible.has(key)) possible.set(key, [new Set(), new Set(), new Set()]);
+            [n, inA, inB].forEach((value, i) => possible.get(key)[i].add(value));
+          }
+      // One value left for a cell is one value for the rest of the cohort too:
+      // neither may be a group of one to four.
+      const small = (n) => n >= 1 && n <= 4;
+      for (const [key, seen] of possible)
+        seen.forEach((values, i) => {
+          const [n] = values;
+          if (values.size === 1 && (small(n) || small(size - n)))
+            pinned.push(`${key} (${[whole, a, b][i]})`);
+        });
+    }
+    expect(pinned).toEqual([]);
+  });
 });
 
 describe('the command line', () => {

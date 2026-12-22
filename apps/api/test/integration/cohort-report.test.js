@@ -21,6 +21,7 @@ const NOW = new Date('2001-03-14T12:00:00Z'); // a Wednesday
 const JAN_8 = Date.parse('2001-01-08T09:00:00Z');
 const JAN_22 = Date.parse('2001-01-22T09:00:00Z');
 const FEB_5 = Date.parse('2001-02-05T09:00:00Z');
+const FEB_19 = Date.parse('2001-02-19T09:00:00Z');
 const FEB_26 = Date.parse('2001-02-26T09:00:00Z');
 const MAR_12 = Date.parse('2001-03-12T00:00:00Z');
 
@@ -169,7 +170,11 @@ describe.runIf(enabled)('integration: cohort report', () => {
     await six.device('ios');
     // 7: exactly 10 minutes, and a second item one millisecond after the 24 h.
     const seven = await person(JAN_8);
-    await seven.task(10 * MIN);
+    // A silenced task they deleted rings nowhere, so it silences nothing.
+    await seven.task(10 * MIN, {
+      alarms_muted_at: new Date(JAN_8 + DAY),
+      deleted_at: new Date(JAN_8 + 2 * DAY),
+    });
     await seven.task(24 * HOUR + 1);
     await seven.device('ios');
     // 8: a millisecond late, then turned Repeat on: still one item, and the
@@ -217,6 +222,11 @@ describe.runIf(enabled)('integration: cohort report', () => {
     const pending = { deletionScheduledAt: NOW.getTime() + DAY };
     await person(FEB_26, pending);
     await person(FEB_26, pending);
+    // 19 February: one still has time to change their mind; two are due, and
+    // the sweep has not come by yet.
+    await person(FEB_19, pending);
+    await person(FEB_19, { deletionScheduledAt: NOW.getTime() });
+    await person(FEB_19, { deletionScheduledAt: NOW.getTime() - DAY });
     for (let i = 0; i < 4; i += 1) await (await person(FEB_26)).task(MIN);
     const gone = await person(FEB_26);
     await gone.task(MIN);
@@ -313,6 +323,13 @@ describe.runIf(enabled)('integration: cohort report', () => {
       linux: 0,
       web: 0,
     });
+  });
+
+  it('a deletion that is due is not pending, swept or not', async () => {
+    const cohorts = await countCohorts(db, { now: NOW.getTime(), weeks: 10, graceDays: 3 });
+    const week = cohorts.find((c) => c.week === Date.parse('2001-02-19T00:00:00Z'));
+    expect(week.size).toBe(3);
+    expect(week.counts.deletionPending).toBe(1);
   });
 
   it('tells nobody active, a small cohort, a purged account and an open period apart', async () => {
