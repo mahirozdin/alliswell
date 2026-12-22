@@ -148,6 +148,9 @@ class NotificationScheduler {
   bool _mayAsk = false;
   bool _askWithoutAlarms = false;
 
+  /// The open run of [prompts] whose end re-plans; see [_askIfDue].
+  Future<void>? _followed;
+
   /// Whether the replica's first list has arrived.
   bool _heard = false;
   bool _alarmKitSupported = false;
@@ -235,8 +238,14 @@ class NotificationScheduler {
   }
 
   /// Opens this run's permission prompts when the plan first holds an alarm
-  /// (OPH-500), and waits for the answer: the pass that asked schedules what
-  /// it asked for. A pass of a rebuilt scheduler waits for the same answer.
+  /// (OPH-500), and waits for the notification answer: the pass that asked
+  /// schedules what it asked for. A pass of a rebuilt scheduler waits for the
+  /// same answer.
+  ///
+  /// Not for AlarmKit's: until that prompt is answered the lane is not
+  /// authorized, so urgent alarms stand on the notification chain, and the
+  /// pass that follows the answer moves them (AlarmKit first, then the chain
+  /// is cancelled).
   ///
   /// Not while an alarm rings: a system prompt on top of the ring screen hides
   /// the buttons that silence it. The answered alarm leaves the list, which is
@@ -266,7 +275,25 @@ class NotificationScheduler {
         return;
       }
     }
-    await prompts.once();
+    await prompts.notificationsOnce();
+    if (!_alarmKitSupported) return;
+    final open = prompts.pending;
+    if (open == null || identical(open, _followed)) return;
+    _followed = open;
+    unawaited(_applyAfter(open));
+  }
+
+  /// Re-plans when [open] ended with another AlarmKit grant than the last pass
+  /// read. On an ordinary launch the grant is the old one and nothing moves.
+  Future<void> _applyAfter(Future<void> open) async {
+    try {
+      await open;
+      final granted = await alarmKit!.isAuthorized();
+      if (granted == _alarmKitActive) return;
+    } on Object {
+      return; // unreadable: the next pass reads it again
+    }
+    await _apply();
   }
 
   /// [eventId]'s write just committed outside this scheduler's own drain —

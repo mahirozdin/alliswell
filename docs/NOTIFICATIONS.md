@@ -647,7 +647,8 @@ cold-start queue need that, a permission does not) and reads the AlarmKit grant.
 | Situation | What happens |
 | --- | --- |
 | The plan is empty | Nothing is asked. No Home banner; Settings says "not asked yet" and a tap asks. |
-| A plan pass first holds an alarm that can still ring | That pass asks — notifications (Android: then "Alarms & reminders"), then AlarmKit — waits for the answer, and schedules on whichever lanes were granted. |
+| A plan pass first holds an alarm that can still ring | That pass asks — notifications (Android: then "Alarms & reminders"), then AlarmKit — and waits for the notification answer only. |
+| The AlarmKit prompt is still open | Everything stands on the notification lane, urgent alarms with their whole chain. A yes re-plans at once: AlarmKit takes the urgent ones, then their chain is cancelled. |
 | An account that already has alarms | The same rule: asked at start, as soon as the replica (or its first pull) holds one. |
 | A device in a team (the replica has a roster) | Asked at start without an alarm: the extension notifies it anyway. |
 | The test alarm in Settings | Counts as an alarm: it asks first. |
@@ -656,7 +657,8 @@ cold-start queue need that, a permission does not) and reads the AlarmKit grant.
 | The app is killed under an open prompt | Not answered: the next launch asks again. |
 
 - **Once per app run.** `AlarmPermissionPrompts` is shared by every scheduler of the run and by
-  Settings. A scheduler rebuilt under an open prompt waits for the same answer.
+  Settings. A scheduler rebuilt under an open prompt waits for the same notification answer,
+  and does the AlarmKit move itself.
 - **"Not asked" is remembered, not probed.** No plugin tells `notDetermined` from `denied`, so
   the gateway writes `alliswell_notifications_asked` after an answer, and the prompts write
   `alliswell_alarmkit_asked`. Installs from before this have neither key: with an alarm they are
