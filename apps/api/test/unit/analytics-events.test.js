@@ -65,6 +65,47 @@ describe('check:analytics-events (OPH-508)', () => {
     expect(problemsIn(inject(EVENTS, "_analytics.logEvent('x', null);"), allowed)).toHaveLength(1);
   });
 
+  // One call each is not enough: that call has to forward the event and nothing else.
+  it.each([
+    ['a second parameter', EVENTS, '{parameter: value!}', "{parameter: value!, 'title': title}"],
+    ['a fixed parameter', EVENTS, '? null : {parameter', "? {'day': 'x'} : {parameter"],
+    ['another value', EVENTS, '{parameter: value!}', '{parameter: title}'],
+    ['another parameter name', EVENTS, '{parameter: value!}', "{'title': value!}"],
+    ['another event name', EVENTS, 'event.eventName,', "'task_opened',"],
+    ['a name with something added', EVENTS, 'event.eventName,', "'${event.eventName}_$id',"],
+    ['a parameter the enum did not name', EVENTS, '= event.parameter;', "= 'title';"],
+    ['no look at the allowed values', EVENTS, '!event.allowed.contains(value)', 'value == null'],
+    ['another name in the plugin file', PLUGIN, 'logEvent(name: name,', "logEvent(name: 'x',"],
+    [
+      'more parameters in the plugin file',
+      PLUGIN,
+      'parameters: parameters)',
+      "parameters: {...?parameters, 'screen': route})",
+    ],
+    [
+      'an extra argument in the plugin file',
+      PLUGIN,
+      'parameters: parameters)',
+      'parameters: parameters, callOptions: options)',
+    ],
+  ])('%s in the forwarding call is red', (_, file, from, to) => {
+    const text = files.get(file).replace(from, () => to);
+    expect(text).not.toBe(files.get(file));
+    expect(problemsIn(new Map(files).set(file, text), allowed)).not.toEqual([]);
+  });
+
+  it('a call hidden behind a tear-off is red', () => {
+    const tearOff = "final send = _analytics.logEvent;\nsend('x', null);";
+    expect(problemsIn(inject(EVENTS, tearOff), allowed)).toHaveLength(1);
+    expect(problemsIn(inject(PLUGIN, tearOff), allowed)).toHaveLength(1);
+    expect(problemsIn(inject('router.dart', tearOff), allowed)).toHaveLength(1);
+  });
+
+  it('new line breaks alone are not a change', () => {
+    const text = files.get(EVENTS).replace('event.eventName,', 'event\n  .eventName,');
+    expect(problemsIn(new Map(files).set(EVENTS, text), allowed)).toEqual([]);
+  });
+
   it('a mention in a comment is not a call', () => {
     expect(problemsIn(inject('router.dart', '// never setUserId(…)'), allowed)).toEqual([]);
   });

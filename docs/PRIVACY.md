@@ -192,8 +192,8 @@ No one, other than the infrastructure we need to run the service. Specifically:
     day. Google's kit adds, on its own: first opening, sessions and updates of the
     app, app version, device model, system version, language, the country your
     connection comes from, a random id for the installation and, on Android, the
-    device's advertising id unless you have deleted it in Android's settings. We
-    do not report which screens you open.
+    device's advertising id unless you have deleted it in Android's settings. Which
+    screens you open is not reported, neither by us nor by the kit.
   - **Crash reports (Crashlytics)** — the error and its stack trace, system and
     device model, app version, a random id for the installation.
   - **Performance** — how long the app takes to start and to draw, and the
