@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   api:
-    name: API (lint, tests, migrations)
+    name: API (policy, lint, migrations, integration)
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -143,9 +143,6 @@ jobs:
       - name: Format check
         run: npm run format:check
 
-      - name: Unit tests
-        run: npm test
-
       - name: Run migrations (fresh MySQL)
         run: npm run db:migrate
 
@@ -186,6 +183,33 @@ jobs:
 
       - name: Integration tests
         run: npm run test:integration
+
+  # The unit suite needs no database or Redis (its db is a fake), so it neither
+  # waits for the service containers nor holds up the integration suite. Vitest
+  # splits by file; the shards together are the whole of `npm test`.
+  api-unit:
+    name: API unit tests (${{ matrix.shard }}/2)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    strategy:
+      fail-fast: false # a red shard must not hide what the other one found
+      matrix:
+        shard: [1, 2]
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Unit tests
+        run: npm test -w @alliswell/api -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
   # MariaDB is a supported deployment target (many shared hosts / aaPanel ship
   # it instead of MySQL), and it has NO utf8mb4_0900_* collation — the schema
@@ -273,7 +297,7 @@ jobs:
         run: npm run test:integration
 
   app:
-    name: Flutter (analyze, tests)
+    name: Flutter (format, analyze, web build)
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -299,9 +323,6 @@ jobs:
       - name: Analyze
         run: flutter analyze
 
-      - name: Tests
-        run: flutter test
-
       # A web build, because `flutter analyze` cannot see this one. An import of
       # a native-only library is perfectly valid Dart — it only becomes an error
       # when dart2js reaches `dart:ffi` and finds nothing there. v1.13.0 failed
@@ -313,11 +334,40 @@ jobs:
       - name: Web build (the only thing that resolves conditional imports)
         run: flutter build web --release
 
+  # The suite is most of CI's wall time, so it runs in shards of whole files.
+  # The index and the total come from the matrix itself: adding a number to the
+  # list is all it takes to add a shard, and no file can fall between them.
+  app-tests:
+    name: Flutter tests (${{ matrix.shard }}/5)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    strategy:
+      fail-fast: false # a red shard must not hide what the others found
+      matrix:
+        shard: [1, 2, 3, 4, 5]
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.44.0
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+        working-directory: apps/app
+
+      - name: Tests
+        run: bash scripts/ci/flutter-test-shard.sh ${{ strategy.job-index }} ${{ strategy.job-total }}
+
   # OPH-244 / ADR-0027: the release APK must declare exactly the permissions we
   # intend. Plugins contribute <uses-permission> at BUILD time and
   # tools:node="remove" is silent when it matches nothing, so no Dart test can
-  # see this — only the built package can. A separate job so the fast app lane
-  # (analyze + tests) stays fast.
+  # see this — only the built package can. A separate job so the fast app lanes
+  # (analyze, tests) stay fast.
   android-manifest:
     name: Android (release manifest declares no media permission)
     runs-on: ubuntu-latest
