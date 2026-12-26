@@ -120,9 +120,10 @@ jobs:
   # a desktop build failure must never hold back production. Asset names carry
   # no version so README/landing can link releases/latest/download/<name>; the
   # version is the archive's top folder and is compiled in with --build-name.
+  # It builds beside the gate instead of after it (ADR-0077): this job publishes
+  # nothing, and `desktop-attach` waits for `release`, which waits for the gate.
   desktop:
     name: Desktop build (${{ matrix.target }})
-    needs: gate
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60 # pdfium and the Firebase C++ SDK download at configure time
     permissions:
