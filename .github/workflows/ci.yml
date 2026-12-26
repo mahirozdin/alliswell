@@ -381,6 +381,12 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      # Restores Gradle's downloads and its build cache. Entries are keyed by the
+      # content of each task's inputs, so a changed plugin or manifest is rebuilt
+      # and an unchanged one is not; the APK is still assembled and read on every
+      # run. Only `main` writes the cache, pull requests and tags read it.
+      - uses: gradle/actions/setup-gradle@v5
+
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -392,6 +398,8 @@ jobs:
         working-directory: apps/app
 
       - name: Assert the shipped permission set
+        env:
+          GRADLE_OPTS: -Dorg.gradle.caching=true
         run: bash scripts/android/assert-permissions.sh
 
   landing:
