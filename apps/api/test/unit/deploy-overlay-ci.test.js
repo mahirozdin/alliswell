@@ -315,6 +315,12 @@ describe('the deploy can run on the server’s own runner without widening what 
     expect(step.indexOf('- name:', 1)).toBe(-1);
   });
 
+  test('the Actions cache is used only on GitHub’s runner — the server’s keeps its SDKs on disk', () => {
+    at(deploy, "cache: ${{ runner.environment == 'github-hosted' }}");
+    at(deploy, "cache: ${{ runner.environment == 'github-hosted' && 'npm' || '' }}");
+    expect(deploy).not.toMatch(/^\s+cache: (true|npm)$/m);
+  });
+
   test('sudo installs ImageMagick only where it is missing', () => {
     const guard = at(
       deploy,

@@ -91,16 +91,21 @@ jobs:
           repository: ${{ inputs.core_repository || github.repository }}
           ref: ${{ inputs.ref }}
 
+      # The Actions cache only pays on a runner that starts empty. The server's
+      # own (ADR-0043) keeps the SDK, `~/.pub-cache` and `~/.npm` on its disk:
+      # there the cache downloaded 1.7 GB over files already in place, and
+      # uploaded them again whenever the entry had expired (~100 s to 5 min).
+      # A version missing from the disk is still downloaded by the action.
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
           flutter-version: 3.44.0
-          cache: true
+          cache: ${{ runner.environment == 'github-hosted' }}
 
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
+          cache: ${{ runner.environment == 'github-hosted' && 'npm' || '' }}
 
       # ADR-0043: the ref must be a release — a version tag of the repository,
       # or a commit its `main` already contains — before ANY of its code runs.
