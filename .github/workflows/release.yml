@@ -171,7 +171,10 @@ jobs:
         with:
           channel: stable
           flutter-version: 3.44.0
-          cache: true
+          # Linux reads the cache CI keeps on `main`. Nothing on `main` runs on
+          # Windows and a tag's cache is unreadable to the next tag, so there it
+          # would only spend four minutes saving 2 GB nobody restores.
+          cache: ${{ matrix.target == 'linux' }}
 
       - name: Build the ${{ matrix.target }} release bundle
         working-directory: apps/app
@@ -333,8 +336,9 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=${{ matrix.name }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+          # No layer cache: GitHub scopes a cache to its ref, so what one tag
+          # writes the next tag cannot read. The export took longer than the
+          # build (3 to 8 minutes) and pushed CI's own caches out of the quota.
 
   # Ship the freshly-released tag to the maintainer's own instance. The steps
   # live in deploy.yml so the exact same path is available by hand (Actions ▸
